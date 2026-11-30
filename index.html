@@ -32,6 +32,18 @@ input,select,button{font:inherit;font-size:16px;color:var(--tx);background:var(-
 .pan{margin-top:8px;padding:8px;border:1px dashed var(--bd);border-radius:8px;font-size:14px}
 .pan .h{display:flex;justify-content:space-between;padding:2px 0}
 svg.g{width:100%;height:60px;display:block;margin-bottom:6px;color:var(--ac)}
+.sm{margin:6px 0 10px}
+.sm details{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px}
+.sm summary{padding:12px;font-weight:600;cursor:pointer;list-style:none}
+.sm summary::-webkit-details-marker{display:none}
+.sm summary:after{content:'▾';float:right;color:var(--mu)}
+.sm .it{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-top:1px solid var(--bd)}
+.sm .it .l{min-width:0}.sm .it .r{text-align:right;white-space:nowrap;font-weight:600}
+.sm .sg{font-size:12px;color:var(--mu);font-weight:400}
+.sm .gh{padding:6px 12px 0;font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+.sm .gd{color:var(--dn)}.sm .ru{color:var(--up)}
+.sm .more{display:block;width:100%;border:0;border-top:1px solid var(--bd);border-radius:0 0 12px 12px;color:var(--ac);font-size:14px}
+.sm .fn{padding:8px 12px 10px;font-size:12px;color:var(--mu);border-top:1px solid var(--bd)}
 .empty{color:var(--mu);text-align:center;padding:32px 0}
 </style></head><body><div id="root"></div>
 <script>
@@ -49,7 +61,7 @@ function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i)
 
 $('root').innerHTML='<h1>LB Price List</h1><div class="sub" id="meta">Loading…</div>'+
 '<div class="top"><div class="tr"><input id="q" type="search" placeholder="Search product, size, supplier…"><select id="dsel"></select></div><div class="chips" id="chips"></div></div>'+
-'<div class="sub">Tap a size to see its price history.</div><div id="list"></div>';
+'<div class="sub">Tap a size to see its price history.</div><div id="sum" class="sm"></div><div id="list"></div>';
 
 function render(){
   var ds=dates();
@@ -92,7 +104,76 @@ function fillPan(pan,k){
     var h=el('div','h');h.appendChild(el('span',null,fm(p.d)));h.appendChild(el('span',null,money(p.v)+' · '+p.s));pan.appendChild(h);
   });
 }
+function summary(){
+  var box=$('sum');box.innerHTML='';
+  var q=$('q').value.trim();
+  if(!sel||q||cat||chg)return;
+  var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});
+  var P=pv?idx(pv):{},G={},C=[];
+  sups(sel).forEach(function(s){s.items.forEach(function(i){
+    if(typeof i.pr!=='number')return;
+    var k=key(i),g=k+'|'+(i.u||'');
+    (G[g]=G[g]||{p:i.p,s:i.s||'',u:i.u||'',o:[]}).o.push({sup:s.name,pr:i.pr});
+    var old=P[s.name+'|'+k];
+    if(old!=null&&Math.abs(i.pr-old)>0.001)C.push({p:i.p,s:i.s||'',sup:s.name,old:old,now:i.pr,u:i.u||'',d:i.pr-old,pc:(i.pr-old)/old});
+  })});
+  var B=[];
+  Object.keys(G).forEach(function(g){
+    var x=G[g];if(x.o.length<2)return;
+    x.o.sort(function(a,b){return a.pr-b.pr});
+    var lo=x.o[0],nx=null;
+    for(var j=1;j<x.o.length;j++){if(x.o[j].pr>lo.pr+0.001){nx=x.o[j];break}}
+    if(!nx)return;
+    var tied=x.o.filter(function(o){return Math.abs(o.pr-lo.pr)<0.001}).map(function(o){return o.sup});
+    B.push({p:x.p,s:x.s,u:x.u,pr:lo.pr,sup:tied.join(' / '),nx:nx,save:nx.pr-lo.pr,pc:(nx.pr-lo.pr)/nx.pr,n:x.o.length});
+  });
+  B.sort(function(a,b){return b.pc-a.pc||b.save-a.save});
+  function name(x){return x.p+(x.s?' · '+x.s:'')}
+  function block(title,count,open,build){
+    var d=document.createElement('details');if(open)d.open=true;
+    d.appendChild(el('summary',null,title+' ('+count+')'));build(d);box.appendChild(d);
+  }
+  function lister(d,arr,N,mk){
+    var shown=0;
+    function more(){
+      var upto=Math.min(arr.length,shown+N);
+      for(;shown<upto;shown++)d.insertBefore(mk(arr[shown]),btn||null);
+      if(btn&&shown>=arr.length)btn.remove();
+    }
+    var btn=null;
+    if(arr.length>N){btn=el('button','more','Show more');btn.onclick=more;d.appendChild(btn)}
+    more();
+  }
+  if(B.length)block('Best buys today',B.length,true,function(d){
+    lister(d,B,10,function(b){
+      var r=el('div','it'),l=el('div','l'),rr=el('div','r');
+      l.appendChild(el('div',null,name(b)));
+      l.appendChild(el('div','sg',b.sup+' is '+money(b.nx.pr-b.pr)+' ('+Math.round(b.pc*100)+'%) below the next cheapest, '+b.nx.sup+' '+money(b.nx.pr)+' · '+b.n+' suppliers'));
+      rr.appendChild(el('div','gd',money(b.pr,b.u)));
+      r.appendChild(l);r.appendChild(rr);return r;
+    });
+    d.appendChild(el('div','fn','Same product, size and unit only. Check grade and weight before buying.'));
+  });
+  if(pv){
+    var dn=C.filter(function(x){return x.d<0}).sort(function(a,b){return a.pc-b.pc}),up=C.filter(function(x){return x.d>0}).sort(function(a,b){return b.pc-a.pc});
+    block('Price changes since '+fm(pv),C.length,false,function(d){
+      function sec(t,arr,cls,sym){
+        if(!arr.length)return;
+        d.appendChild(el('div','gh',t+' ('+arr.length+')'));
+        lister(d,arr,8,function(c){
+          var r=el('div','it'),l=el('div','l'),rr=el('div','r '+cls);
+          l.appendChild(el('div',null,name(c)));l.appendChild(el('div','sg',c.sup+' · was '+money(c.old,c.u)));
+          rr.appendChild(el('div',null,money(c.now,c.u)));rr.appendChild(el('div','sg '+cls,sym+money(Math.abs(c.d))+' ('+Math.round(Math.abs(c.pc)*100)+'%)'));
+          r.appendChild(l);r.appendChild(rr);return r;
+        });
+      }
+      if(!C.length){d.appendChild(el('div','fn','No prices changed.'));return}
+      sec('Dropped',dn,'gd','▼');sec('Increased',up,'ru','▲');
+    });
+  }
+}
 function draw(){
+  summary();
   var q=$('q').value.trim().toLowerCase(),map={};
   var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});
   var P=pv?idx(pv):{};
