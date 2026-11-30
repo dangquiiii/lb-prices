@@ -22,7 +22,54 @@ var HEADMAP=[
 ];
 var NOPREFIX=/beetroot|swede|parsnip|turnip/i;
 var TOK=/(?:new|old) season|all (?:sizes|varieties)|twin pack|pink lady|golden delicious|dutch cream|royal blue|a grade|\d+\s*x\s*\d+(?:\.\d+)?\s*(?:kg|g)\b|\d+(?:\.\d+)?\s*-?\s*(?:kg|g|pc|pcs|piece|pieces|bags|bunches|punnets|pot|pack)\b|size\s*\d+|[\p{L}\p{N}][\p{L}\p{N}'&\/-]*/giu;
-var SPEC=/^(xxl|xl|xs|jumbo|large|medium|small|premium|loose|carton|cartons|bins?|punnets?|pre-pack|sliced|cup|flat|button|new season|old season|sa|vic|qld|nt|nsw|wa|tas|australian|washed|brushed|pallet|peeled|catering|cocktails|chats|smalls|jarrer|pickling|mildura|seedless|special|comp|all sizes|all varieties|twin pack|a grade|pink lady|golden delicious|dutch cream|royal blue|bags?|boxes|box|[sml]|s\d{1,2}|size\s*\d+|\d+(\.\d+)?\s*-?\s*(kg|g|pc|pcs|piece|pieces|bags|bunches|punnets|pot|pack)|\d+\s*x\s*\d+(\.\d+)?\s*(kg|g))$/i;
+var SPEC=/^((?:xxl|xl|xs|jumbo|large|medium|small)-(?:xxl|xl|xs|jumbo|large|medium|small)|xxxl|xxl|xl|xs|jumbo|large|medium|small|premium|loose|carton|cartons|bins?|punnets?|pre-pack|sliced|cup|flat|button|new season|old season|sa|vic|qld|nt|nsw|wa|tas|australian|washed|brushed|pallet|peeled|catering|cocktails|chats|smalls|jarrer|pickling|mildura|seedless|special|comp|all sizes|all varieties|twin pack|a grade|pink lady|golden delicious|dutch cream|royal blue|bags?|boxes|box|[sml]|s\d{1,2}|size\s*\d+|\d+(\.\d+)?\s*-?\s*(kg|g|pc|pcs|piece|pieces|bags|bunches|punnets|pot|pack)|\d+\s*x\s*\d+(\.\d+)?\s*(kg|g))$/i;
+
+/* Product names that should be treated as the same product (whole name, lower case). */
+var PRODALIAS={'plain cabbage':'Cabbage','green cabbage':'Cabbage','lettuce':'Iceberg Lettuce','bittermelon':'Bitter Melon','bitter melon indian':'Bitter Melon Indian','bittermelon indian':'Bitter Melon Indian','indian bitter melon':'Bitter Melon Indian','bittermelon baby':'Bitter Melon Baby','baby bitter melon':'Bitter Melon Baby','yam purple':'Purple Yam','broccolini':'Baby Broccoli'};
+function canonProduct(p){var k=String(p||'').trim().toLowerCase();return PRODALIAS[k]||String(p||'').trim()}
+var SZW='xxl|xl|xs|jumbo|large|medium|small',SZORD=['xs','small','medium','large','xl','xxl','jumbo'];
+/* "Medium/Large" -> "Medium-Large", "X/Large" -> "XL" */
+function mergeRanges(str){
+  return str.replace(/\bxxx\s*\/\s*large\b/gi,'XXXL').replace(/\bxx\s*\/\s*large\b/gi,'XXL').replace(/\bx\s*\/\s*large\b/gi,'XL')
+    .replace(new RegExp('\\b('+SZW+')\\s*\\/\\s*('+SZW+')\\b','gi'),function(_,a,b){
+      var x=[a.toLowerCase(),b.toLowerCase()].sort(function(m,n){return SZORD.indexOf(m)-SZORD.indexOf(n)});
+      return x[0].replace(/^\w/,function(c){return c.toUpperCase()})+'-'+x[1].replace(/^\w/,function(c){return c.toUpperCase()});
+    });
+}
+/* Old saved data may hold a range as two sizes ("Large, Medium"). Show it as one range ("Medium-Large"). */
+function normSpec(s){
+  var t=String(s||'').split(/\s*,\s*/).filter(Boolean),idx=[];
+  t.forEach(function(x,i){if(SZORD.indexOf(x.toLowerCase())>-1)idx.push(i)});
+  if(idx.length===2){
+    var a=t[idx[0]].toLowerCase(),b=t[idx[1]].toLowerCase();
+    if(SZORD.indexOf(a)>SZORD.indexOf(b)){var z=a;a=b;b=z}
+    var cp=function(w){return w.replace(/^\w/,function(c){return c.toUpperCase()})};
+    t=t.filter(function(x,i){return idx.indexOf(i)<0});t.push(cp(a)+'-'+cp(b));
+  }
+  t=t.map(function(x){return x.replace(new RegExp('^('+SZW+')\\s*[-\u2013]\\s*('+SZW+')$','i'),function(_,a,b){var cp=function(w){return w.replace(/^\w/,function(c){return c.toUpperCase()})};return cp(a)+'-'+cp(b)})});
+  t.sort(function(a,b){return a.toLowerCase()<b.toLowerCase()?-1:a.toLowerCase()>b.toLowerCase()?1:0});
+  return t.join(', ');
+}
+/* Pack weight in kg for the price shown (null if the line does not say). */
+var WTOK=/^(\d+(?:\.\d+)?\s*kg|\d+\s*x\s*\d+(?:\.\d+)?\s*(?:kg|g))$/i;
+function packKg(it){
+  var u=String(it.u||'').toLowerCase().trim(),m;
+  if(u==='kg')return 1;
+  if((m=u.match(/^(\d+(?:\.\d+)?)\s*kg$/)))return parseFloat(m[1]);
+  if((m=u.match(/^(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g)$/)))return parseInt(m[1],10)*parseFloat(m[2])/(m[3]==='g'?1000:1);
+  if(u&&!/^(ctns?|cartons?|box(?:es)?|bags?|bins?|trays?|crates?|pack)$/.test(u))return null;
+  var t=String(it.s||'');
+  if((m=t.match(/(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g)\b/i)))return parseInt(m[1],10)*parseFloat(m[2])/(m[3].toLowerCase()==='g'?1000:1);
+  if((m=t.match(/(\d+(?:\.\d+)?)\s*kg\b/i)))return parseFloat(m[1]);
+  return null;
+}
+function perKg(it){var k=packKg(it);return(k&&typeof it.pr==='number')?it.pr/k:null}
+/* Size text without the pack weight, so different pack sizes of the same product can be compared per kg. */
+function specNoPack(it){
+  var t=String(it.s||'').split(/\s*,\s*/).filter(Boolean);
+  if(packKg(it)!=null)t=t.filter(function(x){return !WTOK.test(x.trim())});
+  return normSpec(t.join(', '));
+}
 
 function cap(s){return s.replace(/^\w/,function(c){return c.toUpperCase()})}
 function tokensOf(str){
@@ -58,7 +105,8 @@ function parseItem(line,ctx){
   if(!name)return null;
 
   var parts=[];
-  name=name.replace(/\(([^)]*)\)/g,function(_,x){parts.push(x);return ' '});
+  name=mergeRanges(name);
+  name=name.replace(/\(([^)]*)\)/g,function(_,x){parts.push(mergeRanges(x));return ' '});
   name=name.replace(/(\w)\/(\w)/g,'$1 $2');
   ALIAS.forEach(function(a){name=name.replace(a[0],a[1])});
   var nt=tokensOf(name),st=[];
@@ -101,6 +149,7 @@ function parseItem(line,ctx){
   var seen={};
   spec=spec.map(cap).filter(function(x){var k=x.toLowerCase();if(seen[k])return false;seen[k]=1;return true});
   spec.sort(function(a,b){return a.toLowerCase()<b.toLowerCase()?-1:a.toLowerCase()>b.toLowerCase()?1:0});
+  product=canonProduct(product);
   var it={c:catOf(product,ctx.groupCat),p:product,s:spec.join(', '),pr:pr};
   if(u)it.u=u;
   if(note)it.n=note;
@@ -127,6 +176,6 @@ function parseList(text){
   });
   return sups.filter(function(s){return s.items.length});
 }
-root.LBParser={parseList:parseList};
+root.LBParser={parseList:parseList,canonProduct:canonProduct,normSpec:normSpec,packKg:packKg,perKg:perKg,specNoPack:specNoPack};
 if(typeof module!=='undefined')module.exports=root.LBParser;
 })(typeof window!=='undefined'?window:globalThis);

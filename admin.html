@@ -17,6 +17,9 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
 td,th{border-bottom:1px solid #dfe4dc;padding:3px;text-align:left}
 td input,td select{width:100%;padding:5px;font-size:14px}
 .w{background:#fff3d6}
+.f{background:#fde8e4}
+.ck{font-size:12px;min-width:120px}.ck.bad2{color:#c0392b}.ck.mu{color:#6b786f}
+.fb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.fb select{padding:6px}
 .msg{margin-top:10px;font-size:15px}.ok{color:#1f7a45;font-weight:600}.bad{color:#c0392b;font-weight:600}
 .box{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:12px;margin-top:10px}
 .sh{display:flex;gap:8px;align-items:center}.sh input{flex:1;font-weight:600}
@@ -61,7 +64,57 @@ var groups=[],KEEP_DAYS=60;
 var CATS=['Vegetables','Fruit','Mushrooms','Herbs','Other'];
 var $=function(i){return document.getElementById(i)};
 function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}
-function key(i){return (i.p+'|'+(i.s||'')).toLowerCase()}
+var LP=window.LBParser;
+function key(i){return (LP.canonProduct(i.p)+'|'+LP.normSpec(i.s)).toLowerCase()}
+var PREV={},FILTER='all';
+var SZ=['xs','small','medium','large','xl','xxl','jumbo'];
+function fmv(v,b){return b==='kg'?'$'+v.toFixed(2)+'/kg':'$'+(Math.round(v*100)/100)}
+function runChecks(){
+  var by={},sz={};
+  groups.forEach(function(g){var sup=g.name.trim().toLowerCase();g.items.forEach(function(r){
+    r._f={unit:false,msgs:[]};
+    if(r.pr==null)return;
+    var pk=LP.perKg(r),b=pk!=null?{b:'kg',v:pk}:{b:'u:'+(r.u||''),v:r.pr};r._b=b;
+    r._ck=(LP.canonProduct(r.p)+'|'+LP.specNoPack(r)).toLowerCase()+'|'+b.b;
+    (by[r._ck]=by[r._ck]||[]).push({sup:sup,v:b.v});
+    var toks=LP.normSpec(r.s).split(/\s*,\s*/).filter(Boolean),si=toks.filter(function(t){return SZ.indexOf(t.toLowerCase())>-1});
+    if(si.length===1){
+      var rest=toks.filter(function(t){return t!==si[0]&&!/^\d+(\.\d+)?\s*kg$/i.test(t)}).join(',').toLowerCase();
+      var sk=sup+'|'+LP.canonProduct(r.p).toLowerCase()+'|'+rest+'|'+b.b;
+      (sz[sk]=sz[sk]||[]).push({r:r,rank:SZ.indexOf(si[0].toLowerCase()),name:si[0],v:b.v});
+    }
+  })});
+  groups.forEach(function(g){var sup=g.name.trim().toLowerCase();g.items.forEach(function(r){
+    if(r.pr==null)return;
+    if(!r.u&&LP.packKg(r)==null)r._f.unit=true;
+    var others=(by[r._ck]||[]).filter(function(o){return o.sup!==sup}).map(function(o){return o.v}).sort(function(a,b){return a-b});
+    if(others.length){var med=others[Math.floor(others.length/2)];
+      if(r._b.v>med*2||r._b.v<med/2)r._f.msgs.push('Very different from other suppliers ('+fmv(med,r._b.b)+'). Check the unit or pack size.')}
+    var pv=PREV[sup+'|'+key(r)];
+    if(pv&&pv.k===LP.packKg(r)&&pv.u===(r.u||'')&&pv.pr>0&&Math.abs(r.pr-pv.pr)/pv.pr>0.4)r._f.msgs.push('Was $'+pv.pr+' last time.');
+  })});
+  Object.keys(sz).forEach(function(k){
+    var a=sz[k];if(a.length<2)return;
+    a.forEach(function(x){a.forEach(function(y){
+      if(x.rank<y.rank&&y.v<x.v*0.7){
+        x.r._f.msgs.push(y.name+' is much cheaper than '+x.name+'. Check both prices.');
+        y.r._f.msgs.push(y.name+' is much cheaper than '+x.name+'. Check both prices.');
+      }
+    })});
+  });
+}
+async function loadPrev(dd){
+  PREV={};
+  if(!CFG.repo||!CFG.token)return;
+  try{
+    var cur=await loadData(),ds=Object.keys(cur.data.days).sort();
+    var pick=ds.filter(function(d){return d<dd}).pop()||ds.filter(function(d){return d!==dd}).pop();
+    if(!pick)return;
+    cur.data.days[pick].suppliers.forEach(function(s){s.items.forEach(function(i){
+      if(typeof i.pr==='number')PREV[s.name.toLowerCase()+'|'+key(i)]={pr:i.pr,k:LP.packKg(i),u:i.u||''};
+    })});
+  }catch(e){}
+}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function say(id,t,cls){var e=$(id);e.textContent=t;e.className='msg'+(cls?' '+cls:'')}
 $('dd').value=today();$('pd').value=today();
@@ -127,23 +180,33 @@ $('tc').onclick=async function(){
 
 /* preview */
 function drawPreview(){
-  var h='',n=0;
+  runChecks();
+  var h='',n=0,nu=0,nc=0;
+  groups.forEach(function(g){g.items.forEach(function(r){n++;if(r._f&&r._f.unit)nu++;if(r._f&&r._f.msgs.length)nc++})});
   groups.forEach(function(g,gi){
-    n+=g.items.length;
     var cnt={};g.items.forEach(function(r){var k=key(r);cnt[k]=(cnt[k]||0)+1});
-    h+='<h3><div class="sh"><input data-g="'+gi+'" data-k="name" value="'+esc(g.name)+'" placeholder="Supplier name"><span>'+g.items.length+' items</span><button class="g" data-delg="'+gi+'">Remove supplier</button></div></h3>';
-    h+='<table><tr><th>Category</th><th>Product</th><th>Size / spec</th><th>Price</th><th>Unit</th><th></th></tr>';
+    var rows='';
     g.items.forEach(function(r,i){
-      h+='<tr class="'+(cnt[key(r)]>1?'w':'')+'"><td><select data-g="'+gi+'" data-i="'+i+'" data-k="c">'+CATS.map(function(c){return '<option'+(c===r.c?' selected':'')+'>'+c+'</option>'}).join('')+'</select></td>'+
+      var f=r._f||{unit:false,msgs:[]};
+      if(FILTER==='check'&&!f.msgs.length)return;
+      if(FILTER==='unit'&&!f.unit)return;
+      var ck=f.msgs.length?'<span class="ck bad2">⚠ '+esc(f.msgs.join(' '))+'</span>':(f.unit?'<span class="ck mu">No unit or weight</span>':'');
+      rows+='<tr class="'+(f.msgs.length?'f':(cnt[key(r)]>1?'w':''))+'"><td><select data-g="'+gi+'" data-i="'+i+'" data-k="c">'+CATS.map(function(c){return '<option'+(c===r.c?' selected':'')+'>'+c+'</option>'}).join('')+'</select></td>'+
       '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="p" value="'+esc(r.p)+'"></td>'+
       '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="s" value="'+esc(r.s)+'"></td>'+
       '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="pr" size="6" value="'+(r.pr==null?'':r.pr)+'" placeholder="N/A"></td>'+
       '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="u" size="6" value="'+esc(r.u||'')+'"></td>'+
+      '<td>'+ck+'</td>'+
       '<td><button class="g" data-g="'+gi+'" data-del="'+i+'">✕</button></td></tr>';
     });
-    h+='</table>';
+    h+='<h3><div class="sh"><input data-g="'+gi+'" data-k="name" value="'+esc(g.name)+'" placeholder="Supplier name"><span>'+g.items.length+' items</span><button class="g" data-delg="'+gi+'">Remove supplier</button></div></h3>';
+    h+=rows?'<table><tr><th>Category</th><th>Product</th><th>Size / spec</th><th>Price</th><th>Unit</th><th>Check</th><th></th></tr>'+rows+'</table>':'<p class="ck mu">No lines to show with this filter.</p>';
   });
-  $('pv').innerHTML=n?('<p><b>'+n+' items from '+groups.length+' supplier'+(groups.length>1?'s':'')+'.</b> Fix any names or sizes. Yellow rows repeat the same product and size for one supplier.</p>'+h):'';
+  var bar=n?('<div class="fb"><span><b>'+nc+'</b> price'+(nc===1?'':'s')+' to check · <b>'+nu+'</b> with no unit or weight</span>'+
+    '<select id="fl"><option value="all"'+(FILTER==='all'?' selected':'')+'>Show all lines</option><option value="check"'+(FILTER==='check'?' selected':'')+'>Only prices to check</option><option value="unit"'+(FILTER==='unit'?' selected':'')+'>Only no unit or weight</option></select>'+
+    '<button class="g" id="rc">Re-check</button></div>'+
+    '<p class="ck mu" style="min-width:0">For no unit or weight, add one in the Unit column if you know it (like kg, ctn or 10kg) so prices can be compared per kg. The page shows ≈$/kg when it knows the pack weight.</p>'):'';
+  $('pv').innerHTML=n?('<p><b>'+n+' items from '+groups.length+' supplier'+(groups.length>1?'s':'')+'.</b> Fix any names or sizes. Yellow rows repeat the same product and size for one supplier. Red rows have a price worth checking.</p>'+bar+h):'';
   $('sv').disabled=!n;
 }
 $('pv').addEventListener('input',function(e){
@@ -152,17 +215,20 @@ $('pv').addEventListener('input',function(e){
   var r=groups[g].items[t.dataset.i];
   if(k==='pr'){var v=t.value.trim();r.pr=v===''?null:parseFloat(v);if(isNaN(r.pr))r.pr=null}else r[k]=t.value;
 });
+$('pv').addEventListener('change',function(e){if(e.target.id==='fl'){FILTER=e.target.value;drawPreview()}});
 $('pv').addEventListener('click',function(e){
   var t=e.target;
+  if(t.id==='rc'){drawPreview();return}
   if(t.dataset.del!=null){groups[t.dataset.g].items.splice(+t.dataset.del,1);drawPreview()}
   if(t.dataset.delg!=null){groups.splice(+t.dataset.delg,1);drawPreview()}
 });
-$('rd').onclick=function(){
-  groups=LBParser.parseList($('tx').value);
+$('rd').onclick=async function(){
+  groups=LBParser.parseList($('tx').value);FILTER='all';
   var def=$('sn').value.trim();
   groups.forEach(function(g){if(!g.name)g.name=def});
   say('msg',groups.length?'':'No prices found. Each price line needs a $ price.',groups.length?'':'bad');
   drawPreview();
+  if(groups.length){await loadPrev($('dd').value);drawPreview()}
 };
 
 /* days list */

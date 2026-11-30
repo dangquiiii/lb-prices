@@ -44,8 +44,10 @@ svg.g{width:100%;height:60px;display:block;margin-bottom:6px;color:var(--ac)}
 .sm .gd{color:var(--dn)}.sm .ru{color:var(--up)}
 .sm .more{display:block;width:100%;border:0;border-top:1px solid var(--bd);border-radius:0 0 12px 12px;color:var(--ac);font-size:14px}
 .sm .fn{padding:8px 12px 10px;font-size:12px;color:var(--mu);border-top:1px solid var(--bd)}
+.pk{font-size:12px;font-weight:400;color:var(--mu);margin-left:4px}
 .empty{color:var(--mu);text-align:center;padding:32px 0}
 </style></head><body><div id="root"></div>
+<script src="parser.js"></script>
 <script>
 (function(){
 var D={days:{}};
@@ -53,15 +55,23 @@ var $=function(id){return document.getElementById(id)};
 var sel='',cat='',chg=false;
 function dates(){return Object.keys(D.days).sort().reverse()}
 function sups(d){return (D.days[d]&&D.days[d].suppliers)||[]}
-function key(i){return (i.p+'|'+(i.s||'')).toLowerCase()}
+var LP=window.LBParser||{canonProduct:function(p){return p},normSpec:function(x){return x||''},packKg:function(){return null},perKg:function(){return null},specNoPack:function(i){return i.s||''}};
+function pn(i){return LP.canonProduct(i.p)}
+function key(i){return (pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()}
+function cmpKey(i){return (pn(i)+'|'+LP.specNoPack(i)).toLowerCase()}
+function basis(i){var pk=LP.perKg(i);return pk!=null?{b:'kg',v:pk}:{b:'u:'+(i.u||''),v:i.pr}}
+function kgm(n){return '$'+n.toFixed(2)+'/kg'}
+function fnum(n){return String(Math.round(n*100)/100)}
+function plabel(o){return (o.k!=null&&o.k!==1)?' ('+fnum(o.k)+'kg, '+money(o.pr)+')':''}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fm(d,w){return d?new Date(d+'T00:00').toLocaleDateString('en-AU',w?{weekday:'short',day:'numeric',month:'short'}:{day:'numeric',month:'short'}):''}
 function money(n,u){return '$'+(Math.round(n*100)%100===0?n.toFixed(0):n.toFixed(2))+(u?'/'+u:'')}
-function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i){if(typeof i.pr==='number')m[s.name+'|'+key(i)]=i.pr})});return m}
+function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i){if(typeof i.pr==='number')m[s.name+'|'+key(i)]={pr:i.pr,k:LP.packKg(i),u:i.u||''}})});return m}
+function oldPr(P,sup,i){var o=P[sup+'|'+key(i)];return(o&&o.k===LP.packKg(i)&&o.u===(i.u||''))?o.pr:null}
 
 $('root').innerHTML='<h1>LB Price List</h1><div class="sub" id="meta">Loading…</div>'+
 '<div class="top"><div class="tr"><input id="q" type="search" placeholder="Search product, size, supplier…"><select id="dsel"></select></div><div class="chips" id="chips"></div></div>'+
-'<div class="sub">Tap a size to see its price history.</div><div id="sum" class="sm"></div><div id="list"></div>';
+'<div class="sub">Tap a size to see its price history. Fresh fruit and vegetables are GST-free; packaged items may include GST. ≈$/kg is worked out from the pack weight.</div><div id="sum" class="sm"></div><div id="list"></div>';
 
 function render(){
   var ds=dates();
@@ -70,7 +80,9 @@ function render(){
   ds.forEach(function(d){var o=el('option',null,fm(d,1));o.value=d;s.appendChild(o)});
   s.value=sel;
   var day=D.days[sel];
-  $('meta').textContent=sel?('Prices for '+fm(sel,1)+(sel!==ds[0]?' (older)':'')+(day&&day.u?' · updated '+day.u:'')):'No prices yet';
+  var sent=sups(sel).map(function(x){return x.d}).filter(Boolean).sort(),sm='';
+  if(sent.length)sm=' · prices sent '+(sent[0]===sent[sent.length-1]?fm(sent[0]):fm(sent[0])+' to '+fm(sent[sent.length-1]));
+  $('meta').textContent=sel?('Delivery '+fm(sel,1)+(sel!==ds[0]?' (older)':'')+sm+(day&&day.u?' · updated '+day.u:'')):'No prices yet';
   var cs={};sups(sel).forEach(function(x){x.items.forEach(function(i){cs[i.c]=1})});
   var ch=$('chips');ch.innerHTML='';
   var mk=function(label,on,fn){var b=el('button','chip'+(on?' on':''),label);b.onclick=fn;ch.appendChild(b)};
@@ -112,35 +124,38 @@ function summary(){
   var P=pv?idx(pv):{},G={},C=[];
   sups(sel).forEach(function(s){s.items.forEach(function(i){
     if(typeof i.pr!=='number')return;
-    var k=key(i),g=k+'|'+(i.u||'');
-    (G[g]=G[g]||{p:i.p,s:i.s||'',u:i.u||'',o:[]}).o.push({sup:s.name,pr:i.pr});
-    var old=P[s.name+'|'+k];
-    if(old!=null&&Math.abs(i.pr-old)>0.001)C.push({p:i.p,s:i.s||'',sup:s.name,old:old,now:i.pr,u:i.u||'',d:i.pr-old,pc:(i.pr-old)/old});
+    var b=basis(i),pk=LP.packKg(i),g=cmpKey(i)+'|'+b.b+'|'+(b.b==='kg'?(pk<=3?'a':pk<=12?'b':'c'):'-');
+    var x=G[g]||(G[g]={p:pn(i),s:LP.specNoPack(i),b:b.b,o:[]});
+    x.o.push({sup:s.name,v:b.v,pr:i.pr,u:i.u||'',k:LP.packKg(i)});
+    var old=oldPr(P,s.name,i);
+    if(old!=null&&Math.abs(i.pr-old)>0.001)C.push({p:pn(i),s:LP.normSpec(i.s),sup:s.name,old:old,now:i.pr,u:i.u||'',d:i.pr-old,pc:(i.pr-old)/old});
   })});
   var B=[];
   Object.keys(G).forEach(function(g){
-    var x=G[g];if(x.o.length<2)return;
-    x.o.sort(function(a,b){return a.pr-b.pr});
-    var lo=x.o[0],nx=null;
-    for(var j=1;j<x.o.length;j++){if(x.o[j].pr>lo.pr+0.001){nx=x.o[j];break}}
+    var x=G[g],bySup={};
+    x.o.forEach(function(o){var k=o.sup.toLowerCase();if(!bySup[k]||o.v<bySup[k].v)bySup[k]=o});
+    var arr=Object.keys(bySup).map(function(k){return bySup[k]}).sort(function(a,b){return a.v-b.v});
+    if(arr.length<2)return;
+    var lo=arr[0],nx=null;
+    for(var j=1;j<arr.length;j++){if(arr[j].v>lo.v+0.001){nx=arr[j];break}}
     if(!nx)return;
-    var tied=x.o.filter(function(o){return Math.abs(o.pr-lo.pr)<0.001}).map(function(o){return o.sup});
-    B.push({p:x.p,s:x.s,u:x.u,pr:lo.pr,sup:tied.join(' / '),nx:nx,save:nx.pr-lo.pr,pc:(nx.pr-lo.pr)/nx.pr,n:x.o.length});
+    var tied=arr.filter(function(o){return Math.abs(o.v-lo.v)<0.001});
+    B.push({p:x.p,s:x.s,kg:x.b==='kg',v:lo.v,lo:lo,sup:tied.map(function(o){return o.sup}).join(' / '),nx:nx,save:nx.v-lo.v,pc:(nx.v-lo.v)/nx.v,n:arr.length});
   });
   B.sort(function(a,b){return b.pc-a.pc||b.save-a.save});
   function name(x){return x.p+(x.s?' · '+x.s:'')}
+  function vtxt(b,v){return b.kg?kgm(v):money(v,b.lo.u)}
   function block(title,count,open,build){
     var d=document.createElement('details');if(open)d.open=true;
     d.appendChild(el('summary',null,title+' ('+count+')'));build(d);box.appendChild(d);
   }
   function lister(d,arr,N,mk){
-    var shown=0;
+    var shown=0,btn=null;
     function more(){
       var upto=Math.min(arr.length,shown+N);
       for(;shown<upto;shown++)d.insertBefore(mk(arr[shown]),btn||null);
       if(btn&&shown>=arr.length)btn.remove();
     }
-    var btn=null;
     if(arr.length>N){btn=el('button','more','Show more');btn.onclick=more;d.appendChild(btn)}
     more();
   }
@@ -148,11 +163,12 @@ function summary(){
     lister(d,B,10,function(b){
       var r=el('div','it'),l=el('div','l'),rr=el('div','r');
       l.appendChild(el('div',null,name(b)));
-      l.appendChild(el('div','sg',b.sup+' is '+money(b.nx.pr-b.pr)+' ('+Math.round(b.pc*100)+'%) below the next cheapest, '+b.nx.sup+' '+money(b.nx.pr)+' · '+b.n+' suppliers'));
-      rr.appendChild(el('div','gd',money(b.pr,b.u)));
+      var lo=b.kg?plabel(b.lo):'',nx=b.kg?plabel(b.nx):'';
+      l.appendChild(el('div','sg',b.sup+lo+' is '+(b.kg?kgm(b.save):money(b.save,b.lo.u))+' ('+Math.round(b.pc*100)+'%) below the next cheapest, '+b.nx.sup+' '+vtxt(b,b.nx.v)+nx+' · '+b.n+' suppliers'+(!b.kg&&!b.lo.u?' · unit not stated, check pack size':'')));
+      rr.appendChild(el('div','gd',vtxt(b,b.v)));
       r.appendChild(l);r.appendChild(rr);return r;
     });
-    d.appendChild(el('div','fn','Same product, size and unit only. Check grade and weight before buying.'));
+    d.appendChild(el('div','fn','Same product and size. Prices are compared per kg when the pack weight is known, otherwise by the unit shown. Check grade and quality before buying.'));
   });
   if(pv){
     var dn=C.filter(function(x){return x.d<0}).sort(function(a,b){return a.pc-b.pc}),up=C.filter(function(x){return x.d>0}).sort(function(a,b){return b.pc-a.pc});
@@ -180,10 +196,10 @@ function draw(){
   sups(sel).forEach(function(s){s.items.forEach(function(i){
     if(cat&&i.c!==cat)return;
     var k=key(i);
-    if(!map[k])map[k]={k:k,c:i.c,p:i.p,s:i.s||'',o:[],ch:false};
-    var old=P[s.name+'|'+k],dl=(typeof i.pr==='number'&&old!=null)?i.pr-old:null;
+    if(!map[k])map[k]={k:k,c:i.c,p:pn(i),s:LP.normSpec(i.s),o:[],ch:false};
+    var old=oldPr(P,s.name,i),dl=(typeof i.pr==='number'&&old!=null)?i.pr-old:null;
     if(dl!=null&&Math.abs(dl)>0.001)map[k].ch=true;
-    map[k].o.push({sup:s.name,pr:i.pr,u:i.u||'',dl:dl,n:i.n||''});
+    map[k].o.push({sup:s.name,pr:i.pr,u:i.u||'',dl:dl,n:i.n||'',k:LP.packKg(i),pk:LP.perKg(i)});
   })});
   var rows=Object.keys(map).map(function(k){return map[k]}).filter(function(r){
     if(chg&&!r.ch)return false;
@@ -198,12 +214,19 @@ function draw(){
     if(r.p!==lp){row=el('div','row');row.appendChild(el('div','nm',r.p));L.appendChild(row);lp=r.p}
     var line=el('div','line');
     line.appendChild(el('div','sp',r.s||'Standard'));
-    var prices=r.o.filter(function(o){return typeof o.pr==='number'}).map(function(o){return o.pr});
-    var min=prices.length?Math.min.apply(null,prices):null;
+    var mins={},cnt={},nb=0;
+    r.o.forEach(function(o){
+      if(typeof o.pr!=='number')return;
+      var b=o.pk!=null?{b:'kg',v:o.pk}:{b:'u:'+o.u,v:o.pr};o.b=b.b;
+      if(cnt[b.b]==null){cnt[b.b]=0;nb++}
+      cnt[b.b]++;if(mins[b.b]==null||b.v<mins[b.b])mins[b.b]=b.v;o.bv=b.v;
+    });
+    if(nb>1)line.appendChild(el('div','nt','Different units or pack sizes. Compare ≈$/kg where shown.'));
     var offers=el('div','offers');
-    r.o.slice().sort(function(a,b){return (a.pr==null)-(b.pr==null)||a.pr-b.pr}).forEach(function(o){
+    r.o.slice().sort(function(a,b){return (a.pr==null)-(b.pr==null)||((a.pk!=null&&b.pk!=null)?a.pk-b.pk:a.pr-b.pr)}).forEach(function(o){
       var ok=typeof o.pr==='number';
-      var p=el('span','o'+(!ok?' na':(r.o.length>1&&o.pr===min?' best':'')),o.sup+' '+(ok?money(o.pr,o.u):'N/A'));
+      var p=el('span','o'+(!ok?' na':(cnt[o.b]>1&&o.bv===mins[o.b]?' best':'')),o.sup+' '+(ok?money(o.pr,o.u):'N/A'));
+      if(ok&&o.pk!=null&&o.u!=='kg')p.appendChild(el('span','pk','≈'+kgm(o.pk)));
       if(o.n)p.appendChild(el('span','nt',' · '+o.n));
       if(o.dl!=null&&Math.abs(o.dl)>0.001)p.appendChild(el('span','dl '+(o.dl>0?'up':'dn'),(o.dl>0?'▲':'▼')+money(Math.abs(o.dl))));
       offers.appendChild(p);
