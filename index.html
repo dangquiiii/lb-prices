@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LB Price List</title>
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1b2a1f;--mu:#6b786f;--ac:#1f7a45;--bd:#dfe4dc;--best:#dff3e6;--up:#c0392b;--dn:#1f7a45;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#141a16;--card:#1d2620;--tx:#e8efe9;--mu:#98a69c;--ac:#5fcf8b;--bd:#2c382f;--best:#1f3a2a;--up:#ff8a7a;--dn:#5fcf8b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#root{max-width:720px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--mu);font-size:13px;margin:2px 0 8px}
+.top{position:sticky;top:0;background:var(--bg);padding:6px 0 4px;z-index:2}
+.tr{display:flex;gap:8px}
+input,select,button{font:inherit;font-size:16px;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:11px 12px}
+#q{flex:1;min-width:0}
+#dsel{max-width:42%}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;-webkit-overflow-scrolling:touch}
+.chip{flex:0 0 auto;padding:8px 14px;border-radius:20px;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.cat{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:14px 0 6px}
+.row{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.nm{font-weight:600}
+.line{padding:8px 0;border-top:1px solid var(--bd);margin-top:6px;cursor:pointer}
+.sp{color:var(--mu);font-size:14px}
+.offers{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.o{border:1px solid var(--bd);border-radius:8px;padding:5px 9px;font-size:15px}
+.o.best{background:var(--best);border-color:var(--ac);font-weight:600}
+.o.na{color:var(--mu);text-decoration:line-through}
+.nt{font-size:12px;font-weight:400;color:var(--mu)}
+.dl{font-size:12px;margin-left:4px}.dl.up{color:var(--up)}.dl.dn{color:var(--dn)}
+.pan{margin-top:8px;padding:8px;border:1px dashed var(--bd);border-radius:8px;font-size:14px}
+.pan .h{display:flex;justify-content:space-between;padding:2px 0}
+svg.g{width:100%;height:60px;display:block;margin-bottom:6px;color:var(--ac)}
+.empty{color:var(--mu);text-align:center;padding:32px 0}
+</style></head><body><div id="root"></div>
+<script>
+(function(){
+var D={days:{}};
+var $=function(id){return document.getElementById(id)};
+var sel='',cat='',chg=false;
+function dates(){return Object.keys(D.days).sort().reverse()}
+function sups(d){return (D.days[d]&&D.days[d].suppliers)||[]}
+function key(i){return (i.p+'|'+(i.s||'')).toLowerCase()}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function fm(d,w){return d?new Date(d+'T00:00').toLocaleDateString('en-AU',w?{weekday:'short',day:'numeric',month:'short'}:{day:'numeric',month:'short'}):''}
+function money(n,u){return '$'+(Math.round(n*100)%100===0?n.toFixed(0):n.toFixed(2))+(u?'/'+u:'')}
+function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i){if(typeof i.pr==='number')m[s.name+'|'+key(i)]=i.pr})});return m}
+
+$('root').innerHTML='<h1>LB Price List</h1><div class="sub" id="meta">Loading…</div>'+
+'<div class="top"><div class="tr"><input id="q" type="search" placeholder="Search product, size, supplier…"><select id="dsel"></select></div><div class="chips" id="chips"></div></div>'+
+'<div class="sub">Tap a size to see its price history.</div><div id="list"></div>';
+
+function render(){
+  var ds=dates();
+  if(!sel||!D.days[sel])sel=ds[0]||'';
+  var s=$('dsel');s.innerHTML='';
+  ds.forEach(function(d){var o=el('option',null,fm(d,1));o.value=d;s.appendChild(o)});
+  s.value=sel;
+  var day=D.days[sel];
+  $('meta').textContent=sel?('Prices for '+fm(sel,1)+(sel!==ds[0]?' (older)':'')+(day&&day.u?' · updated '+day.u:'')):'No prices yet';
+  var cs={};sups(sel).forEach(function(x){x.items.forEach(function(i){cs[i.c]=1})});
+  var ch=$('chips');ch.innerHTML='';
+  var mk=function(label,on,fn){var b=el('button','chip'+(on?' on':''),label);b.onclick=fn;ch.appendChild(b)};
+  mk('All',!cat&&!chg,function(){cat='';chg=false;render()});
+  mk('▲▼ Changed',chg,function(){chg=!chg;render()});
+  Object.keys(cs).sort().forEach(function(c){mk(c,cat===c,function(){cat=(cat===c?'':c);render()})});
+  draw();
+}
+function trend(k){
+  var pts=[];
+  dates().slice().reverse().forEach(function(d){
+    var best=null,bs='';
+    sups(d).forEach(function(s){s.items.forEach(function(i){if(key(i)===k&&typeof i.pr==='number'&&(best===null||i.pr<best)){best=i.pr;bs=s.name}})});
+    if(best!==null)pts.push({d:d,v:best,s:bs});
+  });
+  return pts;
+}
+function fillPan(pan,k){
+  pan.innerHTML='';
+  var pts=trend(k);
+  if(pts.length<2){pan.textContent='Not enough history yet (needs 2+ days).';return}
+  var mn=Math.min.apply(null,pts.map(function(p){return p.v})),mx=Math.max.apply(null,pts.map(function(p){return p.v})),r=(mx-mn)||1;
+  var NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 300 60');svg.setAttribute('class','g');svg.setAttribute('preserveAspectRatio','none');
+  var pl=document.createElementNS(NS,'polyline');
+  pl.setAttribute('points',pts.map(function(p,i){return (6+i*(288/(pts.length-1)))+','+(54-(p.v-mn)/r*48)}).join(' '));
+  pl.setAttribute('fill','none');pl.setAttribute('stroke','currentColor');pl.setAttribute('stroke-width','2.5');
+  svg.appendChild(pl);pan.appendChild(svg);
+  pan.appendChild(el('div','sp','Lowest price per day'));
+  pts.slice().reverse().slice(0,10).forEach(function(p){
+    var h=el('div','h');h.appendChild(el('span',null,fm(p.d)));h.appendChild(el('span',null,money(p.v)+' · '+p.s));pan.appendChild(h);
+  });
+}
+function draw(){
+  var q=$('q').value.trim().toLowerCase(),map={};
+  var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});
+  var P=pv?idx(pv):{};
+  sups(sel).forEach(function(s){s.items.forEach(function(i){
+    if(cat&&i.c!==cat)return;
+    var k=key(i);
+    if(!map[k])map[k]={k:k,c:i.c,p:i.p,s:i.s||'',o:[],ch:false};
+    var old=P[s.name+'|'+k],dl=(typeof i.pr==='number'&&old!=null)?i.pr-old:null;
+    if(dl!=null&&Math.abs(dl)>0.001)map[k].ch=true;
+    map[k].o.push({sup:s.name,pr:i.pr,u:i.u||'',dl:dl,n:i.n||''});
+  })});
+  var rows=Object.keys(map).map(function(k){return map[k]}).filter(function(r){
+    if(chg&&!r.ch)return false;
+    return !q||q.split(/\s+/).every(function(w){return (r.p+' '+r.s+' '+r.c+' '+r.o.map(function(o){return o.sup}).join(' ')).toLowerCase().indexOf(w)>-1});
+  });
+  rows.sort(function(a,b){return a.c.localeCompare(b.c)||a.p.localeCompare(b.p)||a.s.localeCompare(b.s)});
+  var L=$('list');L.innerHTML='';
+  if(!rows.length){L.appendChild(el('div','empty',chg?'No price changes found.':'No products match.'));return}
+  var last='',row=null,lp='';
+  rows.forEach(function(r){
+    if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
+    if(r.p!==lp){row=el('div','row');row.appendChild(el('div','nm',r.p));L.appendChild(row);lp=r.p}
+    var line=el('div','line');
+    line.appendChild(el('div','sp',r.s||'Standard'));
+    var prices=r.o.filter(function(o){return typeof o.pr==='number'}).map(function(o){return o.pr});
+    var min=prices.length?Math.min.apply(null,prices):null;
+    var offers=el('div','offers');
+    r.o.slice().sort(function(a,b){return (a.pr==null)-(b.pr==null)||a.pr-b.pr}).forEach(function(o){
+      var ok=typeof o.pr==='number';
+      var p=el('span','o'+(!ok?' na':(r.o.length>1&&o.pr===min?' best':'')),o.sup+' '+(ok?money(o.pr,o.u):'N/A'));
+      if(o.n)p.appendChild(el('span','nt',' · '+o.n));
+      if(o.dl!=null&&Math.abs(o.dl)>0.001)p.appendChild(el('span','dl '+(o.dl>0?'up':'dn'),(o.dl>0?'▲':'▼')+money(Math.abs(o.dl))));
+      offers.appendChild(p);
+    });
+    line.appendChild(offers);row.appendChild(line);
+    var pan=el('div','pan');pan.hidden=true;row.appendChild(pan);
+    line.onclick=function(){if(pan.hidden){fillPan(pan,r.k);pan.hidden=false}else{pan.hidden=true}};
+  });
+}
+$('q').addEventListener('input',draw);
+$('dsel').addEventListener('change',function(){sel=$('dsel').value;render()});
+fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};render()}).catch(function(){$('meta').textContent='Could not load prices. Please refresh.'});
+})();
+</script>
+</body></html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LB Prices: update</title>
+<style>
+body{font:16px/1.4 system-ui,sans-serif;max-width:900px;margin:0 auto;padding:14px;background:#f6f7f4;color:#1b2a1f}
+h1{font-size:20px;margin:0 0 8px}h2{font-size:16px;margin:20px 0 6px}h3{margin:16px 0 4px;font-size:15px}
+label{display:block;font-size:13px;color:#6b786f;margin:10px 0 4px}
+input,select,textarea,button{font:inherit;font-size:16px;padding:10px;border:1px solid #cfd6cc;border-radius:8px;background:#fff;color:#1b2a1f}
+textarea{width:100%;min-height:200px}
+button{background:#1f7a45;color:#fff;border-color:#1f7a45;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.g{background:#fff;color:#1b2a1f;border-color:#cfd6cc}
+.r{display:flex;gap:10px;flex-wrap:wrap}.r>div{flex:1;min-width:150px}.r input,.r select,details input{width:100%}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+td,th{border-bottom:1px solid #dfe4dc;padding:3px;text-align:left}
+td input,td select{width:100%;padding:5px;font-size:14px}
+.w{background:#fff3d6}
+.msg{margin-top:10px;font-size:15px}.ok{color:#1f7a45;font-weight:600}.bad{color:#c0392b;font-weight:600}
+.box{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:12px;margin-top:10px}
+.sh{display:flex;gap:8px;align-items:center}.sh input{flex:1;font-weight:600}
+.dy{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #dfe4dc;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+</style></head><body>
+<h1>LB Prices: update</h1>
+
+<details class="box" id="setup">
+<summary>Settings (one time on each device)</summary>
+<label>GitHub repository, like  yourname/lb-prices</label><input id="repo" placeholder="yourname/lb-prices" autocomplete="off">
+<label>Access token (from GitHub; stays on this device only)</label><input id="tok" type="password" placeholder="github_pat_..." autocomplete="off">
+<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+<button id="ss">Save settings</button><button id="tc" class="g">Test connection</button><button id="fg" class="g">Forget token on this device</button></div>
+<div class="msg" id="sm"></div>
+</details>
+
+<div class="box"><b>Paste prices</b>
+<div class="r">
+<div><label>Delivery date these prices are for</label><input type="date" id="dd"></div>
+<div><label>Date the supplier sent it</label><input type="date" id="pd"></div>
+<div><label>Supplier name (only if your paste has no “Name:” lines)</label><input id="sn" placeholder="e.g. BRP"></div>
+</div>
+<label>Paste one supplier, or your whole combined list (a line like “BRP:” starts a new supplier)</label>
+<textarea id="tx" placeholder="BRP:&#10;Broccoli — $24&#10;Zucchini Medium — $15&#10;&#10;Stilo:&#10;Roma Tomatoes — $25"></textarea>
+<label style="display:flex;gap:8px;align-items:center;color:#1b2a1f"><input id="ad" type="checkbox" style="width:auto"> Add to a supplier’s existing list for that day (otherwise it replaces their list)</label>
+<div style="margin-top:8px"><button id="rd">Read list</button></div>
+<div id="pv"></div>
+</div>
+
+<div class="box"><button id="sv" disabled>Save to website</button>
+<div class="msg" id="msg"></div></div>
+
+<h2>Days saved on the website</h2><div id="days">Loading…</div>
+
+<script src="parser.js"></script>
+<script>
+var API='https://api.github.com/repos/';
+var CFG={repo:'',token:''};
+try{CFG=Object.assign(CFG,JSON.parse(localStorage.getItem('lbcfg')||'{}'))}catch(e){}
+var groups=[],KEEP_DAYS=60;
+var CATS=['Vegetables','Fruit','Mushrooms','Herbs','Other'];
+var $=function(i){return document.getElementById(i)};
+function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function key(i){return (i.p+'|'+(i.s||'')).toLowerCase()}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function say(id,t,cls){var e=$(id);e.textContent=t;e.className='msg'+(cls?' '+cls:'')}
+$('dd').value=today();$('pd').value=today();
+$('repo').value=CFG.repo||'';$('tok').value=CFG.token||'';
+if(!CFG.repo||!CFG.token)$('setup').open=true;
+
+function b64enc(str){var b=new TextEncoder().encode(str),s='';for(var i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+function b64dec(b){var s=atob(b.replace(/\s/g,'')),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new TextDecoder().decode(a)}
+function hdr(raw){var h={'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json'};if(CFG.token)h['Authorization']='Bearer '+CFG.token;return h}
+async function errText(r){
+  var m='';try{m=(await r.json()).message||''}catch(e){}
+  if(r.status===401)return 'GitHub did not accept the token. It may be wrong or expired. Make a new token and paste it in Settings.';
+  if(r.status===403)return 'GitHub refused this ('+m+'). Check the token has “Contents: Read and write” for this repository.';
+  if(r.status===404)return 'GitHub cannot find that repository, or the token cannot see it. Check the repository name and the token.';
+  if(r.status===409||r.status===422)return 'Someone saved at the same moment. Click Save again.';
+  return 'GitHub error '+r.status+(m?': '+m:'');
+}
+async function loadData(){
+  var u=API+CFG.repo+'/contents/data.json?t='+Date.now();
+  var r=await fetch(u,{headers:hdr(false),cache:'no-store'});
+  if(r.status===404){
+    var chk=await fetch(API+CFG.repo,{headers:hdr(false),cache:'no-store'});
+    if(!chk.ok)throw new Error(await errText(chk));
+    return {data:{days:{}},sha:null};
+  }
+  if(!r.ok)throw new Error(await errText(r));
+  var j=await r.json(),txt;
+  if(j.content&&j.encoding==='base64')txt=b64dec(j.content);
+  else{var r2=await fetch(u,{headers:hdr(true),cache:'no-store'});if(!r2.ok)throw new Error(await errText(r2));txt=await r2.text()}
+  var d=JSON.parse(txt);d.days=d.days||{};
+  return {data:d,sha:j.sha};
+}
+async function saveData(d,sha,message){
+  var keep=Object.keys(d.days).sort().reverse().slice(0,KEEP_DAYS),nd={days:{}};
+  keep.forEach(function(k){nd.days[k]=d.days[k]});
+  var body={message:message,content:b64enc(JSON.stringify(nd))};if(sha)body.sha=sha;
+  var r=await fetch(API+CFG.repo+'/contents/data.json',{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},hdr(false)),body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(await errText(r));
+  return nd;
+}
+function siteUrl(){var p=CFG.repo.split('/');return 'https://'+p[0].toLowerCase()+'.github.io/'+p[1]+'/'}
+
+/* settings */
+$('ss').onclick=function(){
+  var rp=$('repo').value.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\.git$/,'').replace(/\/$/,'');
+  if(!/^[\w.-]+\/[\w.-]+$/.test(rp)){say('sm','Enter the repository as  yourname/lb-prices','bad');return}
+  CFG.repo=rp;CFG.token=$('tok').value.trim();
+  try{localStorage.setItem('lbcfg',JSON.stringify(CFG))}catch(e){}
+  $('repo').value=rp;say('sm','Settings saved on this device.','ok');showDays();
+};
+$('fg').onclick=function(){CFG.token='';$('tok').value='';try{localStorage.setItem('lbcfg',JSON.stringify(CFG))}catch(e){}say('sm','Token removed from this device.','ok')};
+$('tc').onclick=async function(){
+  if(!CFG.repo||!CFG.token){say('sm','Save settings first.','bad');return}
+  say('sm','Testing…');
+  try{
+    var r=await fetch(API+CFG.repo,{headers:hdr(false),cache:'no-store'});
+    if(!r.ok)throw new Error(await errText(r));
+    var j=await r.json();
+    if(j.permissions&&j.permissions.push===false)say('sm','Connected, but this token can only read. It needs “Contents: Read and write”.','bad');
+    else say('sm','Connected to '+j.full_name+'. You can save prices.','ok');
+  }catch(e){say('sm',e.message,'bad')}
+};
+
+/* preview */
+function drawPreview(){
+  var h='',n=0;
+  groups.forEach(function(g,gi){
+    n+=g.items.length;
+    var cnt={};g.items.forEach(function(r){var k=key(r);cnt[k]=(cnt[k]||0)+1});
+    h+='<h3><div class="sh"><input data-g="'+gi+'" data-k="name" value="'+esc(g.name)+'" placeholder="Supplier name"><span>'+g.items.length+' items</span><button class="g" data-delg="'+gi+'">Remove supplier</button></div></h3>';
+    h+='<table><tr><th>Category</th><th>Product</th><th>Size / spec</th><th>Price</th><th>Unit</th><th></th></tr>';
+    g.items.forEach(function(r,i){
+      h+='<tr class="'+(cnt[key(r)]>1?'w':'')+'"><td><select data-g="'+gi+'" data-i="'+i+'" data-k="c">'+CATS.map(function(c){return '<option'+(c===r.c?' selected':'')+'>'+c+'</option>'}).join('')+'</select></td>'+
+      '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="p" value="'+esc(r.p)+'"></td>'+
+      '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="s" value="'+esc(r.s)+'"></td>'+
+      '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="pr" size="6" value="'+(r.pr==null?'':r.pr)+'" placeholder="N/A"></td>'+
+      '<td><input data-g="'+gi+'" data-i="'+i+'" data-k="u" size="6" value="'+esc(r.u||'')+'"></td>'+
+      '<td><button class="g" data-g="'+gi+'" data-del="'+i+'">✕</button></td></tr>';
+    });
+    h+='</table>';
+  });
+  $('pv').innerHTML=n?('<p><b>'+n+' items from '+groups.length+' supplier'+(groups.length>1?'s':'')+'.</b> Fix any names or sizes. Yellow rows repeat the same product and size for one supplier.</p>'+h):'';
+  $('sv').disabled=!n;
+}
+$('pv').addEventListener('input',function(e){
+  var t=e.target,g=t.dataset.g,k=t.dataset.k;if(g==null)return;
+  if(k==='name'){groups[g].name=t.value;return}
+  var r=groups[g].items[t.dataset.i];
+  if(k==='pr'){var v=t.value.trim();r.pr=v===''?null:parseFloat(v);if(isNaN(r.pr))r.pr=null}else r[k]=t.value;
+});
+$('pv').addEventListener('click',function(e){
+  var t=e.target;
+  if(t.dataset.del!=null){groups[t.dataset.g].items.splice(+t.dataset.del,1);drawPreview()}
+  if(t.dataset.delg!=null){groups.splice(+t.dataset.delg,1);drawPreview()}
+});
+$('rd').onclick=function(){
+  groups=LBParser.parseList($('tx').value);
+  var def=$('sn').value.trim();
+  groups.forEach(function(g){if(!g.name)g.name=def});
+  say('msg',groups.length?'':'No prices found. Each price line needs a $ price.',groups.length?'':'bad');
+  drawPreview();
+};
+
+/* days list */
+async function showDays(){
+  var box=$('days');
+  if(!CFG.repo||!CFG.token){box.textContent='Enter your settings above to see saved days.';return}
+  box.textContent='Loading…';
+  try{
+    var cur=await loadData(),ds=Object.keys(cur.data.days).sort().reverse();
+    box.innerHTML='';
+    if(!ds.length){box.textContent='No days saved yet.';return}
+    ds.forEach(function(d){
+      var row=document.createElement('div');row.className='dy';
+      var sp=document.createElement('span');
+      sp.textContent=d+': '+cur.data.days[d].suppliers.map(function(s){return s.name+' ('+s.items.length+')'}).join(', ');
+      var b=document.createElement('button');b.className='g';b.textContent='Delete day';
+      b.onclick=function(){delDay(d)};
+      row.appendChild(sp);row.appendChild(b);box.appendChild(row);
+    });
+    var a=document.createElement('p');a.innerHTML='Your website: <a target="_blank" rel="noopener"></a>';
+    var ln=a.querySelector('a');ln.href=siteUrl();ln.textContent=siteUrl();box.appendChild(a);
+  }catch(e){box.textContent=e.message}
+}
+async function delDay(d){
+  if(!confirm('Delete all prices for '+d+' from the website?'))return;
+  try{var cur=await loadData();delete cur.data.days[d];await saveData(cur.data,cur.sha,'Delete prices for '+d);say('msg','Deleted '+d+'. The website updates in a minute or two.','ok');showDays()}
+  catch(e){say('msg',e.message,'bad')}
+}
+
+/* save */
+$('sv').onclick=async function(){
+  if(!CFG.repo||!CFG.token){$('setup').open=true;say('msg','Enter your settings first.','bad');return}
+  var dd=$('dd').value,pd=$('pd').value;
+  if(!dd){say('msg','Enter the delivery date.','bad');return}
+  if(groups.some(function(g){return !g.name.trim()})){say('msg','Every supplier needs a name.','bad');return}
+  $('sv').disabled=true;say('msg','Saving…');
+  try{
+    var cur=await loadData(),D=cur.data;
+    var day=D.days[dd]||(D.days[dd]={suppliers:[]}),total=0;
+    groups.forEach(function(g){
+      var items=g.items.filter(function(r){return r.p.trim()&&r.pr!=null}).map(function(r){
+        var o={c:r.c,p:r.p.trim(),s:(r.s||'').trim(),pr:r.pr};if(r.u)o.u=r.u;if(r.n)o.n=r.n;return o});
+      total+=items.length;
+      var ex=null;day.suppliers.forEach(function(s){if(s.name.toLowerCase()===g.name.trim().toLowerCase())ex=s});
+      if(ex&&$('ad').checked){
+        var ks={};items.forEach(function(i){ks[key(i)]=1});
+        ex.items=ex.items.filter(function(i){return !ks[key(i)]}).concat(items);ex.d=pd;
+      }else{
+        day.suppliers=day.suppliers.filter(function(s){return s!==ex});
+        day.suppliers.push({name:g.name.trim(),d:pd,items:items});
+      }
+    });
+    day.u=new Date().toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+    await saveData(D,cur.sha,'Update prices for '+dd);
+    say('msg','Saved '+total+' items for '+dd+'. The website updates in 1 to 2 minutes.','ok');
+    groups=[];drawPreview();$('tx').value='';showDays();
+  }catch(e){say('msg',e.message,'bad');$('sv').disabled=!groups.length}
+};
+showDays();
+</script>
+</body></html>
