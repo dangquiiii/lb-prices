@@ -1,77 +1,141 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LB Price List</title>
+<meta name="color-scheme" content="light">
+<title>LAY BROTHERS Veggies Pricelist</title>
 <style>
-:root{--bg:#f6f7f4;--card:#fff;--tx:#1b2a1f;--mu:#6b786f;--ac:#1f7a45;--bd:#dfe4dc;--best:#dff3e6;--up:#c0392b;--dn:#1f7a45;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#141a16;--card:#1d2620;--tx:#e8efe9;--mu:#98a69c;--ac:#5fcf8b;--bd:#2c382f;--best:#1f3a2a;--up:#ff8a7a;--dn:#5fcf8b;color-scheme:dark}}
+:root{--bg:#f4f5f2;--card:#fff;--tx:#111;--mu:#4a5550;--ac:#0b5d2a;--bd:#aeb9b1;--best:#d3efd9;--up:#b3261e;--dn:#0b6b2e;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-#root{max-width:720px;margin:0 auto;padding:12px}
-h1{font-size:20px;margin:0}
-.sub{color:var(--mu);font-size:13px;margin:2px 0 8px}
-.top{position:sticky;top:0;background:var(--bg);padding:6px 0 4px;z-index:2}
-.tr{display:flex;gap:8px}
-input,select,button{font:inherit;font-size:16px;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:11px 12px}
-#q{flex:1;min-width:0}
-#dsel{max-width:42%}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;-webkit-overflow-scrolling:touch}
-.chip{flex:0 0 auto;padding:8px 14px;border-radius:20px;font-size:14px;cursor:pointer}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:0 0 env(safe-area-inset-bottom)}
+#root{max-width:720px;margin:0 auto}
+.hd{background:var(--ac);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 14px 14px}
+.brand{font-size:15px;font-weight:700;letter-spacing:.12em}
+.ttl{font-size:15px;opacity:.95;margin-bottom:10px}
+.d1{font-size:15px;font-weight:600;opacity:.95}
+.d2{font-size:30px;font-weight:800;line-height:1.15}
+.d3{font-size:15px;margin-top:2px;opacity:.95}
+.old{display:inline-block;background:#ffd24a;color:#111;font-weight:800;border-radius:6px;padding:2px 8px;font-size:15px;margin-top:6px}
+.dr{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:15px}
+#dsel{font-size:17px;border-radius:8px;border:0;padding:8px 10px;background:#fff;color:#111;font-weight:600}
+.top{position:sticky;top:0;background:var(--bg);padding:10px 12px 6px;z-index:2;border-bottom:1px solid var(--bd)}
+input,select,button{font:inherit;font-size:18px;color:var(--tx);background:#fff;border:2px solid var(--bd);border-radius:12px;padding:12px 14px}
+#q{width:100%}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;-webkit-overflow-scrolling:touch}
+.chip{flex:0 0 auto;padding:10px 16px;border-radius:24px;font-size:17px;font-weight:600;cursor:pointer}
 .chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
-.cat{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:14px 0 6px}
-.row{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
-.nm{font-weight:600}
-.line{padding:8px 0;border-top:1px solid var(--bd);margin-top:6px;cursor:pointer}
-.sp{color:var(--mu);font-size:14px}
-.offers{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.o{border:1px solid var(--bd);border-radius:8px;padding:5px 9px;font-size:15px}
-.o.best{background:var(--best);border-color:var(--ac);font-weight:600}
-.o.na{color:var(--mu);text-decoration:line-through}
-.nt{font-size:12px;font-weight:400;color:var(--mu)}
-.dl{font-size:12px;margin-left:4px}.dl.up{color:var(--up)}.dl.dn{color:var(--dn)}
-.pan{margin-top:8px;padding:8px;border:1px dashed var(--bd);border-radius:8px;font-size:14px}
-.pan .h{display:flex;justify-content:space-between;padding:2px 0}
-svg.g{width:100%;height:60px;display:block;margin-bottom:6px;color:var(--ac)}
-.sm{margin:6px 0 10px}
-.sm details{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px}
-.sm summary{padding:12px;font-weight:600;cursor:pointer;list-style:none}
-.sm summary::-webkit-details-marker{display:none}
-.sm summary:after{content:'▾';float:right;color:var(--mu)}
-.sm .it{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-top:1px solid var(--bd)}
-.sm .it .l{min-width:0}.sm .it .r{text-align:right;white-space:nowrap;font-weight:600}
-.sm .sg{font-size:12px;color:var(--mu);font-weight:400}
-.sm .gh{padding:6px 12px 0;font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
-.sm .gd{color:var(--dn)}.sm .ru{color:var(--up)}
-.sm .more{display:block;width:100%;border:0;border-top:1px solid var(--bd);border-radius:0 0 12px 12px;color:var(--ac);font-size:14px}
-.sm .fn{padding:8px 12px 10px;font-size:12px;color:var(--mu);border-top:1px solid var(--bd)}
-.pk{font-size:12px;font-weight:400;color:var(--mu);margin-left:4px}
+.pad{padding:0 12px}
+.sec{margin:14px 0 8px;font-size:20px;font-weight:800}
+.cat{font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:20px 0 6px}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
+.nm{font-size:21px;font-weight:800}
+.pk{font-size:15px;color:var(--mu);font-weight:600}
+.line{padding:10px 0 4px;border-top:1px solid var(--bd);margin-top:8px;cursor:pointer}
+.sp{color:var(--mu);font-size:16px;font-weight:600;margin-bottom:4px}
+.of{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;margin-top:4px;border:1px solid transparent}
+.of .s{min-width:0}
+.of .pr{text-align:right;white-space:nowrap;font-size:21px;font-weight:800}
+.of.best{background:var(--best);border-color:var(--dn)}
+.of.na{color:var(--mu)}
+.of.na .pr{font-weight:600;text-decoration:line-through;font-size:18px}
+.tag{display:inline-block;background:var(--dn);color:#fff;font-size:13px;font-weight:800;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.nt{font-size:15px;color:var(--mu);font-weight:400}
+.pk2{display:block;font-size:15px;color:var(--mu);font-weight:600}
+.dl{display:block;font-size:15px;font-weight:800}.dl.up{color:var(--up)}.dl.dn{color:var(--dn)}
+.mix{font-size:14px;color:var(--mu);margin:2px 0 2px}
+.pan{margin-top:8px;padding:10px;border:2px dashed var(--bd);border-radius:10px;font-size:16px}
+.pan .h{display:flex;justify-content:space-between;padding:3px 0}
+svg.g{width:100%;height:64px;display:block;margin-bottom:6px;color:var(--ac)}
 .empty{color:var(--mu);text-align:center;padding:32px 0}
-</style></head><body><div id="root"></div>
+details.bx{background:var(--card);border:2px solid var(--bd);border-radius:14px;margin-bottom:12px}
+details.bx>summary{padding:14px;font-weight:800;font-size:19px;cursor:pointer;list-style:none}
+details.bx>summary::-webkit-details-marker{display:none}
+details.bx>summary:after{content:'▾';float:right;color:var(--mu)}
+details.bx[open]>summary:after{content:'▴'}
+.it{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-top:1px solid var(--bd)}
+.it .l{min-width:0}.it .r{text-align:right;white-space:nowrap;font-weight:800;font-size:20px}
+.it .sg{font-size:15px;color:var(--mu);font-weight:400}
+.it .gd{color:var(--dn)}.it .ru{color:var(--up)}
+.gh{padding:10px 14px 2px;font-size:15px;font-weight:800;color:var(--mu)}
+.more{display:block;width:100%;border:0;border-top:1px solid var(--bd);border-radius:0 0 12px 12px;color:var(--ac);font-weight:800}
+.fn{padding:10px 14px;font-size:15px;color:var(--mu);border-top:1px solid var(--bd)}
+.ess{margin:0 0 12px}
+.ess .row{padding:12px 0;border-top:1px solid var(--bd)}
+.ess .row:first-child{border-top:0}
+.foot{padding:12px;font-size:14px;color:var(--mu)}
+</style></head><body>
+<div id="root">
+<div class="hd">
+<div class="brand">LAY BROTHERS</div><div class="ttl">Veggies Pricelist</div>
+<div class="d1" id="d1">Prices for</div><div class="d2" id="d2">Loading…</div><div class="d3" id="d3"></div>
+<div id="oldtag"></div>
+<div class="dr"><label for="dsel">Other days:</label><select id="dsel"></select></div>
+</div>
+<div class="top"><input id="q" type="search" placeholder="Search, for example onion" autocomplete="off"><div class="chips" id="chips"></div></div>
+<div class="pad"><div id="sum"></div><div id="list"></div>
+<div class="foot">Fresh fruit and vegetables are GST-free. Prices are for the unit shown.</div></div>
+</div>
 <script src="parser.js"></script>
 <script>
 (function(){
 var D={days:{}};
 var $=function(id){return document.getElementById(id)};
 var sel='',cat='',chg=false;
+var LP=window.LBParser||{canonProduct:function(p){return p},normSpec:function(x){return x||''},packKg:function(){return null},perKg:function(){return null},specNoPack:function(i){return i.s||''}};
 function dates(){return Object.keys(D.days).sort().reverse()}
 function sups(d){return (D.days[d]&&D.days[d].suppliers)||[]}
-var LP=window.LBParser||{canonProduct:function(p){return p},normSpec:function(x){return x||''},packKg:function(){return null},perKg:function(){return null},specNoPack:function(i){return i.s||''}};
 function pn(i){return LP.canonProduct(i.p)}
 function key(i){return (pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()}
 function cmpKey(i){return (pn(i)+'|'+LP.specNoPack(i)).toLowerCase()}
 function basis(i){var pk=LP.perKg(i);return pk!=null?{b:'kg',v:pk}:{b:'u:'+(i.u||''),v:i.pr}}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function fm(d,w){return d?new Date(d+'T00:00').toLocaleDateString('en-AU',w?{weekday:'short',day:'numeric',month:'short'}:{day:'numeric',month:'short'}):''}
+function fl(d){return new Date(d+'T00:00').toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'})}
+function money(n,u){return '$'+(Math.round(n*100)%100===0?n.toFixed(0):n.toFixed(2))+(u?'/'+u:'')}
 function kgm(n){return '$'+n.toFixed(2)+'/kg'}
 function fnum(n){return String(Math.round(n*100)/100)}
 function plabel(o){return (o.k!=null&&o.k!==1)?' ('+fnum(o.k)+'kg, '+money(o.pr)+')':''}
-function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function fm(d,w){return d?new Date(d+'T00:00').toLocaleDateString('en-AU',w?{weekday:'short',day:'numeric',month:'short'}:{day:'numeric',month:'short'}):''}
-function money(n,u){return '$'+(Math.round(n*100)%100===0?n.toFixed(0):n.toFixed(2))+(u?'/'+u:'')}
 function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i){if(typeof i.pr==='number')m[s.name+'|'+key(i)]={pr:i.pr,k:LP.packKg(i),u:i.u||''}})});return m}
 function oldPr(P,sup,i){var o=P[sup+'|'+key(i)];return(o&&o.k===LP.packKg(i)&&o.u===(i.u||''))?o.pr:null}
+function prevDay(){var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});return pv}
 
-$('root').innerHTML='<h1>LB Price List</h1><div class="sub" id="meta">Loading…</div>'+
-'<div class="top"><div class="tr"><input id="q" type="search" placeholder="Search product, size, supplier…"><select id="dsel"></select></div><div class="chips" id="chips"></div></div>'+
-'<div class="sub">Tap a size to see its price history. Fresh fruit and vegetables are GST-free; packaged items may include GST. ≈$/kg is worked out from the pack weight.</div><div id="sum" class="sm"></div><div id="list"></div>';
+/* Items the shops buy most. wk = pack weight in kg that the shops buy (null = no weight). */
+var ESS=[
+ {n:'Bananas',pk:'15kg box',wk:15,m:function(p,h){return p==='bananas'||p==='banana'}},
+ {n:'Broccoli',pk:'8kg box',wk:8,m:function(p,h){return p==='broccoli'}},
+ {n:'Continental Cucumber',pk:'15 per bag',wk:null,m:function(p,h){return p==='cucumbers'&&h('continental')}},
+ {n:'Lebanese Cucumber',pk:'10kg box',wk:10,m:function(p,h){return p==='cucumbers'&&h('lebanese')}},
+ {n:'Zucchini',pk:'10kg box',wk:10,m:function(p,h){return p==='zucchini'&&!h('white')}},
+ {n:'Gourmet Tomatoes, Large',pk:'10kg box',wk:10,m:function(p,h,k){return p==='tomatoes'&&h('large')&&!/roma|cherry|truss|heirloom|mini/.test(h.s)&&(h('gourmet')||h('glasshouse')||k===10)}},
+ {n:'Truss Tomatoes',pk:'5kg tray',wk:5,m:function(p,h){return p==='tomatoes'&&h('truss')&&!h('cherry')}},
+ {n:'Eggplant',pk:'7kg box',wk:7,m:function(p,h){return p==='eggplant'&&!h('thai')}},
+ {n:'Iceberg Lettuce',pk:'box',wk:null,m:function(p,h){return p==='iceberg lettuce'}}
+];
+function essOffers(e,P){
+  var out=[];
+  sups(sel).forEach(function(s){s.items.forEach(function(i){
+    if(typeof i.pr!=='number')return;
+    var sp=LP.normSpec(i.s).toLowerCase(),k=LP.packKg(i);
+    var h=function(w){return sp.indexOf(w)>-1};h.s=sp;
+    if(!e.m(pn(i).toLowerCase(),h,k))return;
+    if(e.wk!=null&&k!=null&&Math.abs(k-e.wk)>0.01)return;
+    var old=oldPr(P,s.name,i);
+    out.push({sup:s.name,pr:i.pr,u:i.u||'',lab:LP.specNoPack(i).replace(/(^|, )(Glasshouse|Gourmet)(?=,|$)/g,'$1$2'),n:i.n||'',dl:old!=null?i.pr-old:null});
+  })});
+  out.sort(function(a,b){return a.pr-b.pr});
+  var seen={};  /* one line per supplier: their cheapest */
+  return out.filter(function(x){var k=x.sup.toLowerCase();if(seen[k])return false;seen[k]=1;return true});
+}
+function offerRow(o,best,opts){
+  var r=el('div','of'+(best?' best':'')),s=el('div','s'),pr=el('div','pr');
+  s.appendChild(document.createTextNode(o.sup));
+  if(best)s.appendChild(el('span','tag','CHEAPEST'));
+  if(o.lab&&opts&&opts.lab)s.appendChild(el('span','pk2',o.lab));
+  if(o.n)s.appendChild(el('span','pk2',o.n));
+  pr.appendChild(document.createTextNode(money(o.pr,o.u)));
+  if(o.dl!=null&&Math.abs(o.dl)>0.001)pr.appendChild(el('span','dl '+(o.dl>0?'up':'dn'),(o.dl>0?'▲ ':'▼ ')+money(Math.abs(o.dl))));
+  r.appendChild(s);r.appendChild(pr);return r;
+}
 
 function render(){
   var ds=dates();
@@ -80,14 +144,20 @@ function render(){
   ds.forEach(function(d){var o=el('option',null,fm(d,1));o.value=d;s.appendChild(o)});
   s.value=sel;
   var day=D.days[sel];
-  var sent=sups(sel).map(function(x){return x.d}).filter(Boolean).sort(),sm='';
-  if(sent.length)sm=' · prices sent '+(sent[0]===sent[sent.length-1]?fm(sent[0]):fm(sent[0])+' to '+fm(sent[sent.length-1]));
-  $('meta').textContent=sel?('Delivery '+fm(sel,1)+(sel!==ds[0]?' (older)':'')+sm+(day&&day.u?' · updated '+day.u:'')):'No prices yet';
+  if(sel){
+    $('d2').textContent=fl(sel);
+    var sent=sups(sel).map(function(x){return x.d}).filter(Boolean).sort(),t=[];
+    if(sent.length)t.push('Prices sent '+(sent[0]===sent[sent.length-1]?fm(sent[0]):fm(sent[0])+' to '+fm(sent[sent.length-1])));
+    if(day&&day.u)t.push('updated '+day.u);
+    $('d3').textContent=t.join(' · ');
+    $('oldtag').innerHTML='';
+    if(sel!==ds[0])$('oldtag').appendChild(el('span','old','OLD PRICES'));
+  }else{$('d2').textContent='No prices yet'}
   var cs={};sups(sel).forEach(function(x){x.items.forEach(function(i){cs[i.c]=1})});
   var ch=$('chips');ch.innerHTML='';
   var mk=function(label,on,fn){var b=el('button','chip'+(on?' on':''),label);b.onclick=fn;ch.appendChild(b)};
   mk('All',!cat&&!chg,function(){cat='';chg=false;render()});
-  mk('▲▼ Changed',chg,function(){chg=!chg;render()});
+  mk('Changes',chg,function(){chg=!chg;render()});
   Object.keys(cs).sort().forEach(function(c){mk(c,cat===c,function(){cat=(cat===c?'':c);render()})});
   draw();
 }
@@ -103,30 +173,48 @@ function trend(k){
 function fillPan(pan,k){
   pan.innerHTML='';
   var pts=trend(k);
-  if(pts.length<2){pan.textContent='Not enough history yet (needs 2+ days).';return}
+  if(pts.length<2){pan.textContent='Not enough days yet.';return}
   var mn=Math.min.apply(null,pts.map(function(p){return p.v})),mx=Math.max.apply(null,pts.map(function(p){return p.v})),r=(mx-mn)||1;
   var NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
   svg.setAttribute('viewBox','0 0 300 60');svg.setAttribute('class','g');svg.setAttribute('preserveAspectRatio','none');
   var pl=document.createElementNS(NS,'polyline');
   pl.setAttribute('points',pts.map(function(p,i){return (6+i*(288/(pts.length-1)))+','+(54-(p.v-mn)/r*48)}).join(' '));
-  pl.setAttribute('fill','none');pl.setAttribute('stroke','currentColor');pl.setAttribute('stroke-width','2.5');
+  pl.setAttribute('fill','none');pl.setAttribute('stroke','currentColor');pl.setAttribute('stroke-width','3');
   svg.appendChild(pl);pan.appendChild(svg);
-  pan.appendChild(el('div','sp','Lowest price per day'));
+  pan.appendChild(el('div','sp','Cheapest price each day'));
   pts.slice().reverse().slice(0,10).forEach(function(p){
     var h=el('div','h');h.appendChild(el('span',null,fm(p.d)));h.appendChild(el('span',null,money(p.v)+' · '+p.s));pan.appendChild(h);
   });
 }
+
 function summary(){
   var box=$('sum');box.innerHTML='';
   var q=$('q').value.trim();
   if(!sel||q||cat||chg)return;
-  var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});
-  var P=pv?idx(pv):{},G={},C=[];
+  var pv=prevDay(),P=pv?idx(pv):{},G={},C=[];
+
+  /* 1. Items the shops buy most */
+  var ed=el('div','ess');ed.appendChild(el('div','sec','★ Items you buy most'));
+  var ec=el('div','card');
+  ESS.forEach(function(e){
+    var o=essOffers(e,P),row=el('div','row');
+    var hd=el('div','nm',e.n);hd.appendChild(el('span','pk',' · '+e.pk));row.appendChild(hd);
+    if(!o.length){row.appendChild(el('div','of na',null));row.lastChild.appendChild(el('div','s','No price today'))}
+    else{
+      var units={};o.forEach(function(x){units[x.u]=(units[x.u]||0)+1});
+      var u0=o[0].u,multi=units[u0]>1;
+      o.forEach(function(x){var best=multi&&x.u===u0&&Math.abs(x.pr-o[0].pr)<0.001;row.appendChild(offerRow(x,best,{lab:true}))});
+    }
+    ec.appendChild(row);
+  });
+  ed.appendChild(ec);box.appendChild(ed);
+
+  /* 2. Cheapest today, 3. Price changes */
   sups(sel).forEach(function(s){s.items.forEach(function(i){
     if(typeof i.pr!=='number')return;
     var b=basis(i),pk=LP.packKg(i),g=cmpKey(i)+'|'+b.b+'|'+(b.b==='kg'?(pk<=3?'a':pk<=12?'b':'c'):'-');
     var x=G[g]||(G[g]={p:pn(i),s:LP.specNoPack(i),b:b.b,o:[]});
-    x.o.push({sup:s.name,v:b.v,pr:i.pr,u:i.u||'',k:LP.packKg(i)});
+    x.o.push({sup:s.name,v:b.v,pr:i.pr,u:i.u||'',k:pk});
     var old=oldPr(P,s.name,i);
     if(old!=null&&Math.abs(i.pr-old)>0.001)C.push({p:pn(i),s:LP.normSpec(i.s),sup:s.name,old:old,now:i.pr,u:i.u||'',d:i.pr-old,pc:(i.pr-old)/old});
   })});
@@ -145,9 +233,9 @@ function summary(){
   B.sort(function(a,b){return b.pc-a.pc||b.save-a.save});
   function name(x){return x.p+(x.s?' · '+x.s:'')}
   function vtxt(b,v){return b.kg?kgm(v):money(v,b.lo.u)}
-  function block(title,count,open,build){
-    var d=document.createElement('details');if(open)d.open=true;
-    d.appendChild(el('summary',null,title+' ('+count+')'));build(d);box.appendChild(d);
+  function block(title,open,build){
+    var d=document.createElement('details');d.className='bx';if(open)d.open=true;
+    d.appendChild(el('summary',null,title));build(d);box.appendChild(d);
   }
   function lister(d,arr,N,mk){
     var shown=0,btn=null;
@@ -159,40 +247,38 @@ function summary(){
     if(arr.length>N){btn=el('button','more','Show more');btn.onclick=more;d.appendChild(btn)}
     more();
   }
-  if(B.length)block('Best buys today',B.length,true,function(d){
+  if(B.length)block('Cheapest today ('+B.length+')',false,function(d){
     lister(d,B,10,function(b){
       var r=el('div','it'),l=el('div','l'),rr=el('div','r');
       l.appendChild(el('div',null,name(b)));
-      var lo=b.kg?plabel(b.lo):'',nx=b.kg?plabel(b.nx):'';
-      l.appendChild(el('div','sg',b.sup+lo+' is '+(b.kg?kgm(b.save):money(b.save,b.lo.u))+' ('+Math.round(b.pc*100)+'%) below the next cheapest, '+b.nx.sup+' '+vtxt(b,b.nx.v)+nx+' · '+b.n+' suppliers'+(!b.kg&&!b.lo.u?' · unit not stated, check pack size':'')));
+      l.appendChild(el('div','sg',b.sup+(b.kg?plabel(b.lo):'')));
+      l.appendChild(el('div','sg','Next: '+b.nx.sup+' '+vtxt(b,b.nx.v)+(!b.kg&&!b.lo.u?' · check pack size':'')));
       rr.appendChild(el('div','gd',vtxt(b,b.v)));
       r.appendChild(l);r.appendChild(rr);return r;
     });
-    d.appendChild(el('div','fn','Same product and size. Prices are compared per kg when the pack weight is known, otherwise by the unit shown. Check grade and quality before buying.'));
   });
   if(pv){
     var dn=C.filter(function(x){return x.d<0}).sort(function(a,b){return a.pc-b.pc}),up=C.filter(function(x){return x.d>0}).sort(function(a,b){return b.pc-a.pc});
-    block('Price changes since '+fm(pv),C.length,false,function(d){
+    block('Price changes since '+fm(pv)+' ('+C.length+')',false,function(d){
       function sec(t,arr,cls,sym){
         if(!arr.length)return;
         d.appendChild(el('div','gh',t+' ('+arr.length+')'));
         lister(d,arr,8,function(c){
-          var r=el('div','it'),l=el('div','l'),rr=el('div','r '+cls);
+          var r=el('div','it'),l=el('div','l'),rr=el('div','r');
           l.appendChild(el('div',null,name(c)));l.appendChild(el('div','sg',c.sup+' · was '+money(c.old,c.u)));
-          rr.appendChild(el('div',null,money(c.now,c.u)));rr.appendChild(el('div','sg '+cls,sym+money(Math.abs(c.d))+' ('+Math.round(Math.abs(c.pc)*100)+'%)'));
+          rr.appendChild(el('div',null,money(c.now,c.u)));rr.appendChild(el('div','sg '+cls,sym+money(Math.abs(c.d))));
           r.appendChild(l);r.appendChild(rr);return r;
         });
       }
       if(!C.length){d.appendChild(el('div','fn','No prices changed.'));return}
-      sec('Dropped',dn,'gd','▼');sec('Increased',up,'ru','▲');
+      sec('Cheaper',dn,'gd','▼ ');sec('Dearer',up,'ru','▲ ');
     });
   }
 }
 function draw(){
   summary();
   var q=$('q').value.trim().toLowerCase(),map={};
-  var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});
-  var P=pv?idx(pv):{};
+  var pv=prevDay(),P=pv?idx(pv):{};
   sups(sel).forEach(function(s){s.items.forEach(function(i){
     if(cat&&i.c!==cat)return;
     var k=key(i);
@@ -207,11 +293,11 @@ function draw(){
   });
   rows.sort(function(a,b){return a.c.localeCompare(b.c)||a.p.localeCompare(b.p)||a.s.localeCompare(b.s)});
   var L=$('list');L.innerHTML='';
-  if(!rows.length){L.appendChild(el('div','empty',chg?'No price changes found.':'No products match.'));return}
-  var last='',row=null,lp='';
+  if(!rows.length){L.appendChild(el('div','empty',chg?'No price changes.':'Nothing found.'));return}
+  var last='',card=null,lp='';
   rows.forEach(function(r){
     if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
-    if(r.p!==lp){row=el('div','row');row.appendChild(el('div','nm',r.p));L.appendChild(row);lp=r.p}
+    if(r.p!==lp){card=el('div','card');card.appendChild(el('div','nm',r.p));L.appendChild(card);lp=r.p}
     var line=el('div','line');
     line.appendChild(el('div','sp',r.s||'Standard'));
     var mins={},cnt={},nb=0;
@@ -221,24 +307,26 @@ function draw(){
       if(cnt[b.b]==null){cnt[b.b]=0;nb++}
       cnt[b.b]++;if(mins[b.b]==null||b.v<mins[b.b])mins[b.b]=b.v;o.bv=b.v;
     });
-    if(nb>1)line.appendChild(el('div','nt','Different units or pack sizes. Compare ≈$/kg where shown.'));
-    var offers=el('div','offers');
+    if(nb>1)line.appendChild(el('div','mix','Different packs. Check $ per kg.'));
     r.o.slice().sort(function(a,b){return (a.pr==null)-(b.pr==null)||((a.pk!=null&&b.pk!=null)?a.pk-b.pk:a.pr-b.pr)}).forEach(function(o){
-      var ok=typeof o.pr==='number';
-      var p=el('span','o'+(!ok?' na':(cnt[o.b]>1&&o.bv===mins[o.b]?' best':'')),o.sup+' '+(ok?money(o.pr,o.u):'N/A'));
-      if(ok&&o.pk!=null&&o.u!=='kg')p.appendChild(el('span','pk','≈'+kgm(o.pk)));
-      if(o.n)p.appendChild(el('span','nt',' · '+o.n));
-      if(o.dl!=null&&Math.abs(o.dl)>0.001)p.appendChild(el('span','dl '+(o.dl>0?'up':'dn'),(o.dl>0?'▲':'▼')+money(Math.abs(o.dl))));
-      offers.appendChild(p);
+      var ok=typeof o.pr==='number',best=ok&&cnt[o.b]>1&&o.bv===mins[o.b];
+      var row=el('div','of'+(!ok?' na':(best?' best':''))),sd=el('div','s'),pr=el('div','pr');
+      sd.appendChild(document.createTextNode(o.sup));
+      if(best)sd.appendChild(el('span','tag','CHEAPEST'));
+      if(o.n)sd.appendChild(el('span','pk2',o.n));
+      pr.appendChild(document.createTextNode(ok?money(o.pr,o.u):'N/A'));
+      if(ok&&o.pk!=null&&o.u!=='kg')pr.appendChild(el('span','pk2',kgm(o.pk)));
+      if(o.dl!=null&&Math.abs(o.dl)>0.001)pr.appendChild(el('span','dl '+(o.dl>0?'up':'dn'),(o.dl>0?'▲ ':'▼ ')+money(Math.abs(o.dl))));
+      row.appendChild(sd);row.appendChild(pr);line.appendChild(row);
     });
-    line.appendChild(offers);row.appendChild(line);
-    var pan=el('div','pan');pan.hidden=true;row.appendChild(pan);
+    card.appendChild(line);
+    var pan=el('div','pan');pan.hidden=true;card.appendChild(pan);
     line.onclick=function(){if(pan.hidden){fillPan(pan,r.k);pan.hidden=false}else{pan.hidden=true}};
   });
 }
 $('q').addEventListener('input',draw);
 $('dsel').addEventListener('change',function(){sel=$('dsel').value;render()});
-fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};render()}).catch(function(){$('meta').textContent='Could not load prices. Please refresh.'});
+fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
 })();
 </script>
 </body></html>
