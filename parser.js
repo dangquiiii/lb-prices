@@ -21,14 +21,15 @@ var HEADMAP=[
  [/^carrots$/i,'Carrots',[]],[/^capsicums?$/i,'Capsicum',[]],[/^tomatoes$/i,'Tomatoes',[]],[/^chill?ies$/i,'Chilli',[]]
 ];
 var NOPREFIX=/beetroot|swede|parsnip|turnip/i;
-var TOK=/class\s*\d|(?:new|old) season|all (?:sizes|varieties)|twin pack|pink lady|golden delicious|dutch cream|royal blue|a grade|\d+\s*x\s*\d+(?:\.\d+)?\s*(?:kg|g)\b|\d+(?:\.\d+)?\s*-?\s*(?:kg|g|pc|pcs|piece|pieces|bags|bunches|punnets|pots?|packs?)\b|size\s*\d+|[\p{L}\p{N}][\p{L}\p{N}'&\/-]*/giu;
-var SPEC=/^(class\s*\d|(?:xxl|xl|xs|jumbo|large|medium|small)-(?:xxl|xl|xs|jumbo|large|medium|small)|xxxl|xxl|xl|xs|jumbo|large|medium|small|premium|loose|carton|cartons|bins?|punnets?|pre-pack|sliced|cup|flat|button|new season|old season|sa|vic|qld|nt|nsw|wa|tas|australian|washed|brushed|pallet|peeled|catering|cocktails|chats|smalls|jarrer|pickling|mildura|seedless|special|comp|all sizes|all varieties|twin pack|a grade|pink lady|golden delicious|dutch cream|royal blue|bags?|boxes|box|[sml]|s\d{1,2}|size\s*\d+|\d+(\.\d+)?\s*-?\s*(kg|g|pc|pcs|piece|pieces|bags|bunches|punnets|pots?|packs?)|\d+\s*x\s*\d+(\.\d+)?\s*(kg|g))$/i;
+var TOK=/class\s*\d|(?:new|old) season|all (?:sizes|varieties)|twin pack|pink lady|kensington pride|golden delicious|dutch cream|royal blue|a grade|\d+\s*x\s*\d+(?:\.\d+)?\s*(?:kg|g)\b|\d+(?:\.\d+)?\s*-?\s*(?:kg|g|pc|pcs|piece|pieces|bags|bunches|punnets|pots?|packs?)\b|size\s*\d+|[\p{L}\p{N}][\p{L}\p{N}'&\/-]*/giu;
+var SPEC=/^(class\s*\d|(?:xxl|xl|xs|jumbo|large|medium|small)-(?:xxl|xl|xs|jumbo|large|medium|small)|xxxl|xxl|xl|xs|jumbo|large|medium|small|premium|loose|carton|cartons|bins?|punnets?|pre-pack|sliced|cup|flat|button|new season|old season|sa|vic|qld|nt|nsw|wa|tas|australian|washed|brushed|pallet|peeled|catering|cocktails|chats|smalls|jarrer|pickling|mildura|seedless|special|comp|all sizes|all varieties|twin pack|a grade|pink lady|kensington pride|golden delicious|dutch cream|royal blue|bags?|boxes|box|[sml]|s\d{1,2}|size\s*\d+|\d+(\.\d+)?\s*-?\s*(kg|g|pc|pcs|piece|pieces|bags|bunches|punnets|pots?|packs?)|\d+\s*x\s*\d+(\.\d+)?\s*(kg|g))$/i;
 
 /* Product names that should be treated as the same product (whole name, lower case). */
 var PRODALIAS={'plain cabbage':'Cabbage','green cabbage':'Cabbage','lettuce':'Iceberg Lettuce','bittermelon':'Bitter Melon','bitter melon indian':'Bitter Melon Indian','bittermelon indian':'Bitter Melon Indian','indian bitter melon':'Bitter Melon Indian','bittermelon baby':'Bitter Melon Baby','baby bitter melon':'Bitter Melon Baby','yam purple':'Purple Yam','broccolini':'Baby Broccoli'};
 /* Some names are really a type of another product (Nashi is a pear). Move them under that product and keep the type in the size text. */
 var PRODFIX={'nashi':['Pears','Nashi'],'nashi pear':['Pears','Nashi'],'nashi pears':['Pears','Nashi'],'bananas ducasse':['Bananas','Ducasse'],'dragonfruit red':['Dragonfruit','Red'],'dragonfruit white':['Dragonfruit','White'],'dragon fruit red':['Dragonfruit','Red'],'dragon fruit white':['Dragonfruit','White'],'banana ducasse':['Bananas','Ducasse'],'bananas ducasse bell':['Bananas','Ducasse, Bell']};
 function fixItem(i){
+  if(i.s&&/kensington,\s*pride/i.test(i.s))i.s=String(i.s).replace(/kensington,\s*pride/ig,'Kensington Pride');
   if(String(i.p||'').toLowerCase()==='onions'&&/(^|, )spring(,|$)/i.test(i.s||'')){i.p='Spring Onion';i.s=String(i.s).split(/\s*,\s*/).filter(function(x){return x.toLowerCase()!=='spring'}).join(', ')}
   var f=PRODFIX[String(i.p||'').trim().toLowerCase()];
   if(f){

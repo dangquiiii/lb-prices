@@ -9,19 +9,20 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:0 0 env(safe-area-inset-bottom)}
 #root{max-width:720px;margin:0 auto}
-.hd{background:var(--ac);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 14px 14px}
-.brand{font-size:15px;font-weight:700;letter-spacing:.12em}
-.ttl{font-size:15px;opacity:.95;margin-bottom:10px}
-.d1{font-size:15px;font-weight:600;opacity:.95}
-.d2{font-size:30px;font-weight:800;line-height:1.15}
-.d3{font-size:15px;margin-top:2px;opacity:.95}
+.hd{background:var(--ac);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 12px}
+.brand{font-size:14px;font-weight:800;letter-spacing:.1em;margin-bottom:8px}
+.brand span{font-weight:500;letter-spacing:0;opacity:.9;margin-left:6px}
+.d1{font-size:20px;font-weight:700}
+.d2{font-size:34px;font-weight:800;line-height:1.1}
+.d4{font-size:22px;font-weight:700;line-height:1.2}
+.d3{font-size:14px;margin-top:6px;opacity:.95}
 .old{display:inline-block;background:#ffd24a;color:#111;font-weight:800;border-radius:6px;padding:2px 8px;font-size:15px;margin-top:6px}
-.dr{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:15px}
-#dsel{font-size:17px;border-radius:8px;border:0;padding:8px 10px;background:#fff;color:#111;font-weight:600}
-.top{position:sticky;top:0;background:var(--bg);padding:10px 12px 6px;z-index:2;border-bottom:1px solid var(--bd)}
+.dr{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:15px}
+#dsel{font-size:16px;border-radius:8px;border:0;padding:6px 10px;background:#fff;color:#111;font-weight:600}
+.top{position:sticky;top:0;background:var(--bg);padding:8px 12px;z-index:2;border-bottom:1px solid var(--bd)}
 input,select,button{font:inherit;font-size:18px;color:var(--tx);background:#fff;border:2px solid var(--bd);border-radius:12px;padding:12px 14px}
-#q{width:100%}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;-webkit-overflow-scrolling:touch}
+#q{width:100%;padding:10px 14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 4px;-webkit-overflow-scrolling:touch}
 .chip{flex:0 0 auto;padding:10px 16px;border-radius:24px;font-size:17px;font-weight:600;cursor:pointer}
 .chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .pad{padding:0 12px}
@@ -55,23 +56,34 @@ details.bx[open]>summary:after{content:'▴'}
 .it{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-top:1px solid var(--bd)}
 .it .l{min-width:0}.it .r{text-align:right;white-space:nowrap;font-weight:800;font-size:20px}
 .it .sg{font-size:15px;color:var(--mu);font-weight:400}
-.it .gd{color:var(--dn)}.it .ru{color:var(--up)}
+.it .gd{color:var(--dn);font-size:22px}.it .ru{color:var(--up)}
 .gh{padding:10px 14px 2px;font-size:15px;font-weight:800;color:var(--mu)}
 .more{display:block;width:100%;border:0;border-top:1px solid var(--bd);border-radius:0 0 12px 12px;color:var(--ac);font-weight:800}
 .fn{padding:10px 14px;font-size:15px;color:var(--mu);border-top:1px solid var(--bd)}
 .ess{margin:0 0 12px}
-.ess .row{padding:12px 0;border-top:1px solid var(--bd)}
-.ess .row:first-child{border-top:0}
+.ess .card{padding:0}
+.er{border-top:1px solid var(--bd)}
+.er:first-child{border-top:0}
+.eh{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}
+.eh .el{flex:1;min-width:0}
+.eh .nm{font-size:20px;line-height:1.2;display:flex;gap:8px;align-items:flex-start}
+.eh .ic{flex:0 0 auto}
+.erp{text-align:right}
+.epr{font-size:24px;font-weight:800;color:var(--dn);line-height:1.1}
+.erp .pk{font-size:15px}
+.car{color:var(--mu);font-size:18px;width:18px;text-align:center}
+.ep{padding:0 14px 12px}
 .foot{padding:12px;font-size:14px;color:var(--mu)}
 </style></head><body>
 <div id="root">
 <div class="hd">
-<div class="brand">LAY BROTHERS</div><div class="ttl">Veggies Pricelist</div>
-<div class="d1" id="d1">Prices for</div><div class="d2" id="d2">Loading…</div><div class="d3" id="d3"></div>
+<div class="brand">LAY BROTHERS<span>Veggies Pricelist</span></div>
+<div class="d1" id="d1">Prices for</div><div class="d2" id="d2">Loading…</div><div class="d4" id="d4" hidden>delivery</div><div class="d3" id="d3"></div>
 <div id="oldtag"></div>
 <div class="dr"><label for="dsel">Other days:</label><select id="dsel"></select></div>
 </div>
-<div class="top"><input id="q" type="search" placeholder="Search, for example onion" autocomplete="off"><div class="chips" id="chips"></div></div>
+<div class="top"><input id="q" type="search" placeholder="Search, for example onion" autocomplete="off"></div>
+<div class="chips" id="chips"></div>
 <div class="pad"><div id="sum"></div><div id="list"></div>
 <div class="foot">Fresh fruit and vegetables are GST-free. Prices are for the unit shown.</div></div>
 </div>
@@ -128,6 +140,10 @@ var ESS=[
  {n:'Eggplant',pk:'7kg box',wk:7,m:function(p,h){return p==='eggplant'&&!h('thai')}},
  {n:'Iceberg Lettuce',pk:'box',wk:null,m:function(p,h){return p==='iceberg lettuce'}}
 ];
+function tidy(e,lab){
+  var en=e.n.toLowerCase();
+  return String(lab||'').split(/\s*,\s*/).filter(function(t){var x=t.toLowerCase();return x&&en.indexOf(x)<0&&!/^(bags?|box|boxes|carton|tray|bin)$/.test(x)}).join(', ');
+}
 function essOffers(e,P){
   var out=[];
   sups(sel).forEach(function(s){s.items.forEach(function(i){
@@ -170,6 +186,7 @@ function render(){
     $('oldtag').innerHTML='';
     if(sel!==ds[0])$('oldtag').appendChild(el('span','old','OLD PRICES'));
   }else{$('d2').textContent='No prices yet'}
+  $('d4').hidden=!sel;
   var cs={};sups(sel).forEach(function(x){x.items.forEach(function(i){cs[i.c]=1})});
   var ch=$('chips');ch.innerHTML='';
   var mk=function(label,on,fn){var b=el('button','chip'+(on?' on':''),label);b.onclick=fn;ch.appendChild(b)};
@@ -214,15 +231,24 @@ function summary(){
   var ed=el('div','ess');ed.appendChild(el('div','sec','★ Items you buy most'));
   var ec=el('div','card');
   ESS.forEach(function(e){
-    var o=essOffers(e,P),row=el('div','row');
-    var hd=el('div','nm',withIcon(e.n));hd.appendChild(el('span','pk',' · '+e.pk));row.appendChild(hd);
-    if(!o.length){row.appendChild(el('div','of na',null));row.lastChild.appendChild(el('div','s','No price today'))}
+    var o=essOffers(e,P),row=el('div','er'),hd=el('div','eh'),l=el('div','el'),r=el('div','erp');
+    var nm=el('div','nm'),ic=icon(e.n);if(ic)nm.appendChild(el('span','ic',ic));nm.appendChild(el('span',null,e.n));l.appendChild(nm);l.appendChild(el('div','pk',e.pk));hd.appendChild(l);
+    var pan=null;
+    if(!o.length){r.appendChild(el('div','pk','No price today'));hd.appendChild(r)}
     else{
-      var units={};o.forEach(function(x){units[x.u]=(units[x.u]||0)+1});
-      var u0=o[0].u,multi=units[u0]>1;
-      o.forEach(function(x){var best=multi&&x.u===u0&&Math.abs(x.pr-o[0].pr)<0.001;row.appendChild(offerRow(x,best,{lab:true}))});
+      r.appendChild(el('div','epr',money(o[0].pr,o[0].u)));
+      r.appendChild(el('div','pk',o[0].sup));if(o.length>1)r.appendChild(el('div','pk',o.length+' suppliers'));
+      hd.appendChild(r);
+      if(o.length>1){
+        var car=el('div','car','▾');hd.appendChild(car);
+        pan=el('div','ep');pan.hidden=true;
+        var units={};o.forEach(function(x){units[x.u]=(units[x.u]||0)+1});
+        var u0=o[0].u,multi=units[u0]>1;
+        o.forEach(function(x){var best=multi&&x.u===u0&&Math.abs(x.pr-o[0].pr)<0.001;var c=x.lab;x.lab=tidy(e,x.lab);pan.appendChild(offerRow(x,best,{lab:true}))});
+        hd.onclick=function(){pan.hidden=!pan.hidden;car.textContent=pan.hidden?'▾':'▴'};
+      }else if(o[0].lab){var tl=tidy(e,o[0].lab);if(tl)l.appendChild(el('div','pk',tl))}
     }
-    ec.appendChild(row);
+    row.appendChild(hd);if(pan)row.appendChild(pan);ec.appendChild(row);
   });
   ed.appendChild(ec);box.appendChild(ed);
 
@@ -265,12 +291,15 @@ function summary(){
     more();
   }
   if(B.length)block('Cheapest today ('+B.length+')',false,function(d){
+    d.appendChild(el('div','fn','Same product and pack size, from 2 or more suppliers.'));
     lister(d,B,10,function(b){
       var r=el('div','it'),l=el('div','l'),rr=el('div','r');
       l.appendChild(el('div',null,name(b)));
-      l.appendChild(el('div','sg',b.sup+(b.kg?plabel(b.lo):'')));
-      l.appendChild(el('div','sg','Next: '+b.nx.sup+' '+vtxt(b,b.nx.v)+(!b.kg&&!b.lo.u?' · check pack size':'')));
-      rr.appendChild(el('div','gd',vtxt(b,b.v)));
+      var lo=b.lo,nx=b.nx;
+      l.appendChild(el('div','sg',b.sup+(b.kg&&lo.k&&lo.k!==1&&lo.u!=='kg'?' · '+fnum(lo.k)+'kg':'')));
+      l.appendChild(el('div','sg','2nd cheapest: '+nx.sup+' '+money(nx.pr,nx.u)+(b.kg&&nx.k&&nx.k!==1&&nx.u!=='kg'?' for '+fnum(nx.k)+'kg':'')+(!b.kg&&!lo.u?' · pack size not given':'')));
+      rr.appendChild(el('div','gd',money(lo.pr,lo.u)));
+      if(b.kg&&lo.u!=='kg')rr.appendChild(el('div','sg',kgm(b.v)));
       r.appendChild(l);r.appendChild(rr);return r;
     });
   });
