@@ -28,12 +28,15 @@ input,select,button{font:inherit;font-size:18px;color:var(--tx);background:#fff;
 .pad{padding:0 12px}
 .sec{margin:14px 0 8px;font-size:20px;font-weight:800}
 .cat{font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:20px 0 6px}
-.card{background:var(--card);border:2px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:14px;padding:10px 12px;margin-bottom:10px}
 .nm{font-size:21px;font-weight:800}
 .pk{font-size:15px;color:var(--mu);font-weight:600}
-.line{padding:10px 0 4px;border-top:1px solid var(--bd);margin-top:8px;cursor:pointer}
+.line{padding:6px 0 2px;border-top:1px solid var(--bd);margin-top:6px;cursor:pointer}
+.line.one{padding:2px 0}
+.line.one .of{margin-top:0}
+.sp2{display:block;font-size:18px;font-weight:700;color:var(--tx)}
 .sp{color:var(--mu);font-size:16px;font-weight:600;margin-bottom:4px}
-.of{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;margin-top:4px;border:1px solid transparent}
+.of{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;margin-top:4px;border:1px solid transparent}
 .of .s{min-width:0}
 .of .pr{text-align:right;white-space:nowrap;font-size:21px;font-weight:800}
 .of.best{background:var(--best);border-color:var(--dn)}
@@ -116,14 +119,14 @@ var ICONS=[
  [/sweet potato|taro|yam|cassava/i,'🍠'],[/potato/i,'🥔'],[/spring onion/i,'🌱'],[/onion|shallot/i,'🧅'],[/garlic/i,'🧄'],[/ginger|turmeric|galangal/i,'🫚'],
  [/lemongrass|basil|pandan|coriander|parsley|mint|dill|chives|rosemary|thyme|sage|herb/i,'🌿'],
  [/lemon|lime/i,'🍋'],[/orange|mandarin/i,'🍊'],[/apple/i,'🍎'],[/pear|nashi/i,'🍐'],[/banana|plantain/i,'🍌'],[/mango/i,'🥭'],[/avocado/i,'🥑'],
- [/coconut/i,'🥥'],[/dragon\s*fruit/i,'🐉'],[/grape/i,'🍇'],[/cherr(y|ies)\b(?!.*tomato)/i,'🍒'],[/strawberr/i,'🍓'],[/kiwi/i,'🥝'],[/peach|plum|nectarine|apricot/i,'🍑'],
+ [/coconut/i,'🥥'],[/dragon\s*fruit/i,'🌸'],[/jujube|longan|lychee|rambutan/i,'🍒'],[/grape/i,'🍇'],[/cherr(y|ies)\b(?!.*tomato)/i,'🍒'],[/strawberr/i,'🍓'],[/kiwi/i,'🥝'],[/peach|plum|nectarine|apricot/i,'🍑'],
  [/broccoli/i,'🥦'],[/cauliflower/i,'🥦'],[/mushroom|shiitake|enoki|oyster/i,'🍄'],[/carrot/i,'🥕'],[/tomato/i,'🍅'],
  [/cucumber|zucchini|squash/i,'🥒'],[/eggplant/i,'🍆'],[/capsicum|pepper/i,'🫑'],[/chilli|chili|jalape/i,'🌶️'],[/corn/i,'🌽'],[/pumpkin/i,'🎃'],
  [/lettuce|cabbage|wombok|spinach|celery|kale|silverbeet|bok choy|choy|cos\b|kakong/i,'🥬'],[/asparagus|leek|fennel|sprouts/i,'🌱'],
  [/beetroot/i,'🟣'],[/swede|turnip|radish|parsnip/i,'🥕'],[/snow pea|sugar snap|peas?\b/i,'🟢'],[/bean/i,'🫘'],[/okra/i,'🟢'],
  [/peanut/i,'🥜'],[/hazelnut|walnut|macadamia|nut/i,'🌰'],[/bamboo/i,'🎋']
 ];
-var CATICON={'Fruit':'🍎','Vegetables':'🥬','Mushrooms':'🍄','Herbs':'🌿'};
+var CATICON={'Fruit':'🧺','Vegetables':'🥬','Mushrooms':'🍄','Herbs':'🌿'};
 function icon(name,c){for(var i=0;i<ICONS.length;i++){if(ICONS[i][0].test(name))return ICONS[i][1]}return CATICON[c]||''}
 function withIcon(name,c){var ic=icon(name,c);return ic?ic+' '+name:name}
 function prevDay(){var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});return pv}
@@ -323,7 +326,8 @@ function summary(){
 }
 function draw(){
   summary();
-  var q=$('q').value.trim().toLowerCase(),map={};
+  var SYN={cue:'cucumber',cues:'cucumber',cuke:'cucumber',cukes:'cucumber',tom:'tomato',toms:'tomato',caps:'capsicum',cap:'capsicum',zuc:'zucchini',zuchini:'zucchini',spud:'potato',spuds:'potato',conti:'continental',leb:'lebanese',lge:'large',med:'medium',kp:'kensington',broc:'broccoli',lett:'lettuce'};
+  var q=$('q').value.trim().toLowerCase().split(/\s+/).map(function(w){return SYN[w]||w}).join(' '),map={};
   var pv=prevDay(),P=pv?idx(pv):{};
   sups(sel).forEach(function(s){s.items.forEach(function(i){
     if(cat&&i.c!==cat)return;
@@ -344,8 +348,8 @@ function draw(){
   rows.forEach(function(r){
     if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
     if(r.p!==lp){card=el('div','card');card.appendChild(el('div','nm',withIcon(r.p,r.c)));L.appendChild(card);lp=r.p}
-    var line=el('div','line');
-    line.appendChild(el('div','sp',r.s||'Standard'));
+    var one=r.o.length===1,line=el('div','line'+(one?' one':''));
+    if(!one)line.appendChild(el('div','sp',r.s||'Standard'));
     var mins={},cnt={},nb=0;
     r.o.forEach(function(o){
       if(typeof o.pr!=='number')return;
@@ -357,9 +361,10 @@ function draw(){
     r.o.slice().sort(function(a,b){return (a.pr==null)-(b.pr==null)||((a.pk!=null&&b.pk!=null)?a.pk-b.pk:a.pr-b.pr)}).forEach(function(o){
       var ok=typeof o.pr==='number',best=ok&&cnt[o.b]>1&&o.bv===mins[o.b];
       var row=el('div','of'+(!ok?' na':(best?' best':''))),sd=el('div','s'),pr=el('div','pr');
-      sd.appendChild(document.createTextNode(o.sup));
+      if(one){sd.appendChild(el('span','sp2',r.s||'Standard'));sd.appendChild(el('span','pk2',o.sup+(o.n?' · '+o.n:'')))}
+      else{sd.appendChild(document.createTextNode(o.sup));
       if(best)sd.appendChild(el('span','tag','CHEAPEST'));
-      if(o.n)sd.appendChild(el('span','pk2',o.n));
+      if(o.n)sd.appendChild(el('span','pk2',o.n))}
       pr.appendChild(document.createTextNode(ok?money(o.pr,o.u):'N/A'));
       if(ok&&o.pk!=null&&o.u!=='kg')pr.appendChild(el('span','pk2',kgm(o.pk)));
       if(o.dl!=null&&Math.abs(o.dl)>0.001)pr.appendChild(el('span','dl '+(o.dl>0?'up':'dn'),(o.dl>0?'▲ ':'▼ ')+money(Math.abs(o.dl))));
