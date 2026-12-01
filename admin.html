@@ -80,7 +80,7 @@ function runChecks(){
     var toks=LP.normSpec(r.s).split(/\s*,\s*/).filter(Boolean),si=toks.filter(function(t){return SZ.indexOf(t.toLowerCase())>-1});
     if(si.length===1){
       var rest=toks.filter(function(t){return t!==si[0]&&!/^\d+(\.\d+)?\s*kg$/i.test(t)}).join(',').toLowerCase();
-      var sk=sup+'|'+LP.canonProduct(r.p).toLowerCase()+'|'+rest+'|'+b.b;
+      var sk=sup+'|'+LP.canonProduct(r.p).toLowerCase()+'|'+rest+'|'+b.b+'|'+(LP.packKg(r)||'');
       (sz[sk]=sz[sk]||[]).push({r:r,rank:SZ.indexOf(si[0].toLowerCase()),name:si[0],v:b.v});
     }
   })});
