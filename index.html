@@ -97,6 +97,23 @@ function fnum(n){return String(Math.round(n*100)/100)}
 function plabel(o){return (o.k!=null&&o.k!==1)?' ('+fnum(o.k)+'kg, '+money(o.pr)+')':''}
 function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i){if(typeof i.pr==='number')m[s.name+'|'+key(i)]={pr:i.pr,k:LP.packKg(i),u:i.u||''}})});return m}
 function oldPr(P,sup,i){var o=P[sup+'|'+key(i)];return(o&&o.k===LP.packKg(i)&&o.u===(i.u||''))?o.pr:null}
+
+/* Picture next to each product name. First match wins. */
+var ICONS=[
+ [/pineapple/i,'🍍'],[/watermelon/i,'🍉'],[/bitter\s*melon|hairy melon|winter\s*melon|snake gourd|luffa|tindora/i,'🥒'],[/melon|paw\s*paw|papaya/i,'🍈'],
+ [/sweet potato|taro|yam|cassava/i,'🍠'],[/potato/i,'🥔'],[/spring onion/i,'🌱'],[/onion|shallot/i,'🧅'],[/garlic/i,'🧄'],[/ginger|turmeric|galangal/i,'🫚'],
+ [/lemongrass|basil|pandan|coriander|parsley|mint|dill|chives|rosemary|thyme|sage|herb/i,'🌿'],
+ [/lemon|lime/i,'🍋'],[/orange|mandarin/i,'🍊'],[/apple/i,'🍎'],[/pear|nashi/i,'🍐'],[/banana|plantain/i,'🍌'],[/mango/i,'🥭'],[/avocado/i,'🥑'],
+ [/coconut/i,'🥥'],[/dragon\s*fruit/i,'🐉'],[/grape/i,'🍇'],[/cherr(y|ies)\b(?!.*tomato)/i,'🍒'],[/strawberr/i,'🍓'],[/kiwi/i,'🥝'],[/peach|plum|nectarine|apricot/i,'🍑'],
+ [/broccoli/i,'🥦'],[/cauliflower/i,'🥦'],[/mushroom|shiitake|enoki|oyster/i,'🍄'],[/carrot/i,'🥕'],[/tomato/i,'🍅'],
+ [/cucumber|zucchini|squash/i,'🥒'],[/eggplant/i,'🍆'],[/capsicum|pepper/i,'🫑'],[/chilli|chili|jalape/i,'🌶️'],[/corn/i,'🌽'],[/pumpkin/i,'🎃'],
+ [/lettuce|cabbage|wombok|spinach|celery|kale|silverbeet|bok choy|choy|cos\b|kakong/i,'🥬'],[/asparagus|leek|fennel|sprouts/i,'🌱'],
+ [/beetroot/i,'🟣'],[/swede|turnip|radish|parsnip/i,'🥕'],[/snow pea|sugar snap|peas?\b/i,'🟢'],[/bean/i,'🫘'],[/okra/i,'🟢'],
+ [/peanut/i,'🥜'],[/hazelnut|walnut|macadamia|nut/i,'🌰'],[/bamboo/i,'🎋']
+];
+var CATICON={'Fruit':'🍎','Vegetables':'🥬','Mushrooms':'🍄','Herbs':'🌿'};
+function icon(name,c){for(var i=0;i<ICONS.length;i++){if(ICONS[i][0].test(name))return ICONS[i][1]}return CATICON[c]||''}
+function withIcon(name,c){var ic=icon(name,c);return ic?ic+' '+name:name}
 function prevDay(){var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});return pv}
 
 /* Items the shops buy most. wk = pack weight in kg that the shops buy (null = no weight). */
@@ -198,7 +215,7 @@ function summary(){
   var ec=el('div','card');
   ESS.forEach(function(e){
     var o=essOffers(e,P),row=el('div','row');
-    var hd=el('div','nm',e.n);hd.appendChild(el('span','pk',' · '+e.pk));row.appendChild(hd);
+    var hd=el('div','nm',withIcon(e.n));hd.appendChild(el('span','pk',' · '+e.pk));row.appendChild(hd);
     if(!o.length){row.appendChild(el('div','of na',null));row.lastChild.appendChild(el('div','s','No price today'))}
     else{
       var units={};o.forEach(function(x){units[x.u]=(units[x.u]||0)+1});
@@ -231,7 +248,7 @@ function summary(){
     B.push({p:x.p,s:x.s,kg:x.b==='kg',v:lo.v,lo:lo,sup:tied.map(function(o){return o.sup}).join(' / '),nx:nx,save:nx.v-lo.v,pc:(nx.v-lo.v)/nx.v,n:arr.length});
   });
   B.sort(function(a,b){return b.pc-a.pc||b.save-a.save});
-  function name(x){return x.p+(x.s?' · '+x.s:'')}
+  function name(x){return withIcon(x.p)+(x.s?' · '+x.s:'')}
   function vtxt(b,v){return b.kg?kgm(v):money(v,b.lo.u)}
   function block(title,open,build){
     var d=document.createElement('details');d.className='bx';if(open)d.open=true;
@@ -297,7 +314,7 @@ function draw(){
   var last='',card=null,lp='';
   rows.forEach(function(r){
     if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
-    if(r.p!==lp){card=el('div','card');card.appendChild(el('div','nm',r.p));L.appendChild(card);lp=r.p}
+    if(r.p!==lp){card=el('div','card');card.appendChild(el('div','nm',withIcon(r.p,r.c)));L.appendChild(card);lp=r.p}
     var line=el('div','line');
     line.appendChild(el('div','sp',r.s||'Standard'));
     var mins={},cnt={},nb=0;
@@ -326,7 +343,7 @@ function draw(){
 }
 $('q').addEventListener('input',draw);
 $('dsel').addEventListener('change',function(){sel=$('dsel').value;render()});
-fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
+fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
 })();
 </script>
 </body></html>
