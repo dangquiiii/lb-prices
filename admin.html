@@ -60,7 +60,7 @@ summary{cursor:pointer;font-weight:600}
 var API='https://api.github.com/repos/';
 var CFG={repo:'',token:''};
 try{CFG=Object.assign(CFG,JSON.parse(localStorage.getItem('lbcfg')||'{}'))}catch(e){}
-var groups=[],KEEP_DAYS=60;
+var groups=[],KEEP_DAYS=120;
 var CATS=['Vegetables','Fruit','Mushrooms','Herbs','Other'];
 var $=function(i){return document.getElementById(i)};
 function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}
