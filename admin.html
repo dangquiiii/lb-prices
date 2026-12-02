@@ -23,6 +23,7 @@ td input,td select{width:100%;padding:5px;font-size:14px}
 .msg{margin-top:10px;font-size:15px}.ok{color:#1f7a45;font-weight:600}.bad{color:#c0392b;font-weight:600}
 .box{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:12px;margin-top:10px}
 .sh{display:flex;gap:8px;align-items:center}.sh input{flex:1;font-weight:600}
+.cp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 8px;font-size:14px}
 .dy{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #dfe4dc;font-size:14px}
 summary{cursor:pointer;font-weight:600}
 </style></head><body>
@@ -232,6 +233,26 @@ $('rd').onclick=async function(){
 };
 
 /* days list */
+function nextDay(d){var t=new Date(d+'T12:00:00');t.setDate(t.getDate()+1);return t.toISOString().slice(0,10)}
+async function copyDay(from,to){
+  if(!to||to===from){say('msg','Pick a different date to copy to.','bad');return}
+  if(!CFG.repo||!CFG.token){$('setup').open=true;say('msg','Enter your settings first.','bad');return}
+  say('msg','Copying…');
+  try{
+    var cur=await loadData(),src=cur.data.days[from];
+    if(!src){say('msg','That day was not found.','bad');return}
+    var tgt=cur.data.days[to]||(cur.data.days[to]={suppliers:[]}),have={},n=0,k=0;
+    tgt.suppliers.forEach(function(s){have[s.name.toLowerCase()]=1});
+    src.suppliers.forEach(function(s){
+      if(have[s.name.toLowerCase()]){k++;return}
+      tgt.suppliers.push(JSON.parse(JSON.stringify(s)));n++;
+    });
+    tgt.u=new Date().toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+    await saveData(cur.data,cur.sha,'Copy prices '+from+' to '+to);
+    say('msg','Copied '+n+' supplier'+(n===1?'':'s')+' from '+from+' to '+to+'.'+(k?' '+k+' supplier'+(k===1?' was':'s were')+' already there and not changed.':'')+' The website updates in 1 to 2 minutes.','ok');
+    showDays();
+  }catch(e){say('msg',e.message,'bad')}
+}
 async function showDays(){
   var box=$('days');
   if(!CFG.repo||!CFG.token){box.textContent='Enter your settings above to see saved days.';return}
@@ -247,6 +268,12 @@ async function showDays(){
       var b=document.createElement('button');b.className='g';b.textContent='Delete day';
       b.onclick=function(){delDay(d)};
       row.appendChild(sp);row.appendChild(b);box.appendChild(row);
+      var cp=document.createElement('div');cp.className='cp';
+      var lb=document.createElement('span');lb.textContent='Same prices for another day:';
+      var di=document.createElement('input');di.type='date';di.value=nextDay(d);di.style.width='auto';
+      var cb=document.createElement('button');cb.className='g';cb.textContent='Copy';
+      cb.onclick=function(){copyDay(d,di.value)};
+      cp.appendChild(lb);cp.appendChild(di);cp.appendChild(cb);box.appendChild(cp);
     });
     var a=document.createElement('p');a.innerHTML='Your website: <a target="_blank" rel="noopener"></a>';
     var ln=a.querySelector('a');ln.href=siteUrl();ln.textContent=siteUrl();box.appendChild(a);
