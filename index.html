@@ -428,7 +428,7 @@ function draw(){
 }
 $('q').addEventListener('input',draw);
 $('dsel').addEventListener('change',function(){sel=$('dsel').value;render()});
-fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i);i._bk=isBulk(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
+fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i);if(i.c==='Herbs'||i.c==='Mushrooms')i.c='Vegetables';i._bk=isBulk(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
 })();
 </script>
 </body></html>
