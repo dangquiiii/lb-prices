@@ -23,6 +23,7 @@ td input,td select{width:100%;padding:5px;font-size:14px}
 .msg{margin-top:10px;font-size:15px}.ok{color:#1f7a45;font-weight:600}.bad{color:#c0392b;font-weight:600}
 .box{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:12px;margin-top:10px}
 .sh{display:flex;gap:8px;align-items:center}.sh input{flex:1;font-weight:600}
+.ed{margin:0 0 10px}.er2{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid #dfe4dc;font-size:14px}.er2 span{flex:1}
 .cp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 8px;font-size:14px}
 .dy{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #dfe4dc;font-size:14px}
 summary{cursor:pointer;font-weight:600}
@@ -233,6 +234,49 @@ $('rd').onclick=async function(){
 };
 
 /* days list */
+async function openEdit(d,host){
+  if(!CFG.repo||!CFG.token){$('setup').open=true;say('msg','Enter your settings first.','bad');return}
+  host.textContent='Loading…';
+  try{
+    var cur=await loadData(),day=cur.data.days[d];
+    if(!day){host.textContent='That day was not found.';return}
+    host.innerHTML='';
+    var q=document.createElement('input');q.type='search';q.placeholder='Type a product to find its lines, for example lettuce';
+    var list=document.createElement('div');
+    var sv=document.createElement('button');sv.textContent='Save changes';sv.style.marginTop='8px';
+    host.appendChild(q);host.appendChild(list);host.appendChild(sv);
+    function draw(){
+      list.innerHTML='';
+      var t=q.value.trim().toLowerCase();
+      if(!t){list.textContent='Type a product name above.';return}
+      var n=0;
+      day.suppliers.forEach(function(sp){sp.items.forEach(function(i){
+        if((sp.name+' '+i.p+' '+i.s).toLowerCase().indexOf(t)<0)return;
+        n++;
+        var r=document.createElement('div');r.className='er2';
+        var tx=document.createElement('span');
+        tx.textContent=sp.name+': '+i.p+(i.s?', '+i.s:'')+(i.u?' (per '+i.u+')':'');
+        if(i._del)tx.style.textDecoration='line-through';
+        var pi=document.createElement('input');pi.type='number';pi.step='0.01';pi.value=i.pr;pi.style.width='90px';
+        pi.oninput=function(){var v=parseFloat(pi.value);if(!isNaN(v))i.pr=v};
+        var rb=document.createElement('button');rb.className='g';rb.textContent=i._del?'Undo':'Remove';
+        rb.onclick=function(){i._del=!i._del;draw()};
+        r.appendChild(tx);r.appendChild(pi);r.appendChild(rb);list.appendChild(r);
+      })});
+      if(!n)list.textContent='Nothing found.';
+    }
+    q.oninput=draw;draw();
+    sv.onclick=async function(){
+      try{
+        day.suppliers.forEach(function(sp){sp.items=sp.items.filter(function(i){return !i._del})});
+        day.suppliers=day.suppliers.filter(function(sp){return sp.items.length});
+        day.u=new Date().toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+        await saveData(cur.data,cur.sha,'Edit prices for '+d);
+        say('msg','Saved changes to '+d+'. The website updates in 1 to 2 minutes.','ok');showDays();
+      }catch(e){say('msg',e.message,'bad')}
+    };
+  }catch(e){host.textContent=e.message}
+}
 function nextDay(d){var t=new Date(d+'T12:00:00');t.setDate(t.getDate()+1);return t.toISOString().slice(0,10)}
 async function copyDay(from,to){
   if(!to||to===from){say('msg','Pick a different date to copy to.','bad');return}
@@ -273,7 +317,11 @@ async function showDays(){
       var di=document.createElement('input');di.type='date';di.value=nextDay(d);di.style.width='auto';
       var cb=document.createElement('button');cb.className='g';cb.textContent='Copy';
       cb.onclick=function(){copyDay(d,di.value)};
-      cp.appendChild(lb);cp.appendChild(di);cp.appendChild(cb);box.appendChild(cp);
+      cp.appendChild(lb);cp.appendChild(di);cp.appendChild(cb);
+      var eb=document.createElement('button');eb.className='g';eb.textContent='Edit prices';
+      var host=document.createElement('div');host.className='ed';
+      eb.onclick=function(){if(host.innerHTML){host.innerHTML='';return}openEdit(d,host)};
+      cp.appendChild(eb);box.appendChild(cp);box.appendChild(host);
     });
     var a=document.createElement('p');a.innerHTML='Your website: <a target="_blank" rel="noopener"></a>';
     var ln=a.querySelector('a');ln.href=siteUrl();ln.textContent=siteUrl();box.appendChild(a);
