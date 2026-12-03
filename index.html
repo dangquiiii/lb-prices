@@ -95,10 +95,14 @@ details.bx[open]>summary:after{content:'▴'}
 (function(){
 var D={days:{}};
 var $=function(id){return document.getElementById(id)};
-var sel='',cat='',chg=false;
+var sel='',cat='',chg=false,bulk=false;
 var LP=window.LBParser||{canonProduct:function(p){return p},normSpec:function(x){return x||''},packKg:function(){return null},perKg:function(){return null},specNoPack:function(i){return i.s||''}};
 function dates(){return Object.keys(D.days).sort().reverse()}
 function sups(d){return (D.days[d]&&D.days[d].suppliers)||[]}
+var BK=/\bmin\.?\s*\d|\bminimum\b|\b\d+\s*\+|\bor more\b|\bbulk\b|\bpallets?\b|\bbuy\s*\d+/i;
+function isBulk(i){return BK.test(String(i.s||'')+' '+String(i.n||''))}
+function bulkReq(i){var t=[];String(i.s||'').split(/\s*,\s*/).forEach(function(x){if(BK.test(x))t.push(x)});if(i.n&&BK.test(i.n))t.push(String(i.n).replace(/^bulk:\s*/i,''));return t.join(' · ')||'Bulk offer'}
+function bulkBase(i){return String(LP.normSpec(i.s)||'').split(/\s*,\s*/).filter(function(x){return x&&!BK.test(x)}).join(', ')}
 function pn(i){return LP.canonProduct(i.p)}
 function key(i){return (pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()}
 function cmpKey(i){return (pn(i)+'|'+LP.specNoPack(i)).toLowerCase()}
@@ -110,7 +114,7 @@ function money(n,u){return '$'+(Math.round(n*100)%100===0?n.toFixed(0):n.toFixed
 function kgm(n){return '$'+n.toFixed(2)+'/kg'}
 function fnum(n){return String(Math.round(n*100)/100)}
 function plabel(o){return (o.k!=null&&o.k!==1)?' ('+fnum(o.k)+'kg, '+money(o.pr)+')':''}
-function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i){if(typeof i.pr==='number')m[s.name+'|'+key(i)]={pr:i.pr,k:LP.packKg(i),u:i.u||''}})});return m}
+function idx(d){var m={};sups(d).forEach(function(s){s.items.forEach(function(i){if(!i._bk&&typeof i.pr==='number')m[s.name+'|'+key(i)]={pr:i.pr,k:LP.packKg(i),u:i.u||''}})});return m}
 function oldPr(P,sup,i){var o=P[sup+'|'+key(i)];return(o&&o.k===LP.packKg(i)&&o.u===(i.u||''))?o.pr:null}
 
 /* Picture next to each product name. First match wins. */
@@ -141,7 +145,7 @@ var ESS=[
  {n:'Gourmet Tomatoes, Large',pk:'10kg box',wk:10,m:function(p,h,k){return p==='tomatoes'&&h('large')&&!/roma|cherry|truss|heirloom|mini/.test(h.s)&&(h('gourmet')||h('glasshouse')||k===10)}},
  {n:'Truss Tomatoes',pk:'5kg tray',wk:5,m:function(p,h){return p==='tomatoes'&&h('truss')&&!h('cherry')}},
  {n:'Eggplant',pk:'7kg box',wk:7,m:function(p,h){return p==='eggplant'&&!h('thai')}},
- {n:'Iceberg Lettuce',pk:'box',wk:null,m:function(p,h){return p==='iceberg lettuce'}}
+ {n:'Iceberg Lettuce',pk:'12 per box',wk:null,m:function(p,h){return p==='iceberg lettuce'}}
 ];
 function tidy(e,lab){
   var en=e.n.toLowerCase();
@@ -150,7 +154,7 @@ function tidy(e,lab){
 function essOffers(e,P){
   var out=[];
   sups(sel).forEach(function(s){s.items.forEach(function(i){
-    if(typeof i.pr!=='number')return;
+    if(i._bk||typeof i.pr!=='number')return;
     var sp=LP.normSpec(i.s).toLowerCase(),k=LP.packKg(i);
     var h=function(w){return sp.indexOf(w)>-1};h.s=sp;
     if(!e.m(pn(i).toLowerCase(),h,k))return;
@@ -190,12 +194,13 @@ function render(){
     if(sel!==ds[0])$('oldtag').appendChild(el('span','old','OLD PRICES'));
   }else{$('d2').textContent='No prices yet'}
   $('d4').hidden=!sel;
-  var cs={};sups(sel).forEach(function(x){x.items.forEach(function(i){cs[i.c]=1})});
+  var cs={},nb=0;sups(sel).forEach(function(x){x.items.forEach(function(i){if(i._bk){if(typeof i.pr==='number')nb++;return}cs[i.c]=1})});
   var ch=$('chips');ch.innerHTML='';
   var mk=function(label,on,fn){var b=el('button','chip'+(on?' on':''),label);b.onclick=fn;ch.appendChild(b)};
-  mk('All',!cat&&!chg,function(){cat='';chg=false;render()});
-  mk('Changes',chg,function(){chg=!chg;render()});
-  Object.keys(cs).sort().forEach(function(c){mk(c,cat===c,function(){cat=(cat===c?'':c);render()})});
+  mk('All',!cat&&!chg&&!bulk,function(){cat='';chg=false;bulk=false;render()});
+  mk('Changes',chg,function(){chg=!chg;bulk=false;render()});
+  if(nb||bulk)mk('Bulk buy ('+nb+')',bulk,function(){bulk=!bulk;cat='';chg=false;render()});
+  Object.keys(cs).sort().forEach(function(c){mk(c,cat===c,function(){cat=(cat===c?'':c);bulk=false;render()})});
   draw();
 }
 function trend(k){
@@ -227,7 +232,7 @@ function fillPan(pan,k){
 function summary(){
   var box=$('sum');box.innerHTML='';
   var q=$('q').value.trim();
-  if(!sel||q||cat||chg)return;
+  if(!sel||q||cat||chg||bulk)return;
   var pv=prevDay(),P=pv?idx(pv):{},G={},C=[];
 
   /* 1. Items the shops buy most */
@@ -257,7 +262,7 @@ function summary(){
 
   /* 2. Cheapest today, 3. Price changes */
   sups(sel).forEach(function(s){s.items.forEach(function(i){
-    if(typeof i.pr!=='number')return;
+    if(i._bk||typeof i.pr!=='number')return;
     var b=basis(i),pk=LP.packKg(i),g=cmpKey(i)+'|'+b.b+'|'+(b.b==='kg'?(pk<=3?'a':pk<=12?'b':'c'):'-');
     var x=G[g]||(G[g]={p:pn(i),s:LP.specNoPack(i),b:b.b,o:[]});
     x.o.push({sup:s.name,v:b.v,pr:i.pr,u:i.u||'',k:pk});
@@ -324,12 +329,50 @@ function summary(){
     });
   }
 }
+function normalFor(i){
+  var k=LP.packKg(i),p=pn(i).toLowerCase(),best=null;
+  if(k==null)return null;
+  sups(sel).forEach(function(s){s.items.forEach(function(j){
+    if(j._bk||typeof j.pr!=='number'||pn(j).toLowerCase()!==p)return;
+    var kj=LP.packKg(j);
+    if(k!=null?(kj==null||Math.abs(kj-k)>0.01):(kj!=null||(j.u||'')!==(i.u||'')))return;
+    if(!best||j.pr<best.pr)best={pr:j.pr,sup:s.name,u:j.u||''};
+  })});
+  return best;
+}
+function drawBulk(L,q){
+  var g={},ws=q?q.split(/\s+/):[];
+  sups(sel).forEach(function(s){s.items.forEach(function(i){
+    if(!i._bk||typeof i.pr!=='number')return;
+    var txt=(pn(i)+' '+(i.s||'')+' '+s.name+' '+(i.n||'')+' '+i.c).toLowerCase();
+    if(!ws.every(function(w){return txt.indexOf(w)>-1}))return;
+    (g[pn(i)]=g[pn(i)]||{c:i.c,o:[]}).o.push({s:s.name,i:i});
+  })});
+  var names=Object.keys(g).sort();
+  L.appendChild(el('div','fn','Cheaper prices when you buy more. Check the minimum order.'));
+  if(!names.length){L.appendChild(el('div','empty','No bulk offers found.'));return}
+  names.forEach(function(p){
+    var card=el('div','card');card.appendChild(el('div','nm',withIcon(p,g[p].c)));
+    g[p].o.sort(function(a,b){return a.i.pr-b.i.pr}).forEach(function(x){
+      var i=x.i,line=el('div','line one'),row=el('div','of'),sd=el('div','s'),pr=el('div','pr');
+      sd.appendChild(el('span','sp2',bulkReq(i)));
+      var base=bulkBase(i);sd.appendChild(el('span','pk2',x.s+(base?' · '+base:'')));
+      pr.appendChild(document.createTextNode(money(i.pr,i.u)));
+      var pk=LP.perKg(i);if(pk!=null&&i.u!=='kg')pr.appendChild(el('span','pk2',kgm(pk)));
+      var nf=normalFor(i);
+      if(nf){pr.appendChild(el('span','pk2','Normal: '+money(nf.pr,nf.u)+' ('+nf.sup+')'));if(nf.pr>i.pr+0.001)pr.appendChild(el('span','dl dn','▼ save '+money(nf.pr-i.pr)))}
+      row.appendChild(sd);row.appendChild(pr);line.appendChild(row);card.appendChild(line);
+    });
+    L.appendChild(card);
+  });
+}
 function draw(){
   summary();
   var SYN={cue:'cucumber',cues:'cucumber',cuke:'cucumber',cukes:'cucumber',tom:'tomato',toms:'tomato',caps:'capsicum',cap:'capsicum',zuc:'zucchini',zuchini:'zucchini',spud:'potato',spuds:'potato',conti:'continental',leb:'lebanese',lge:'large',med:'medium',kp:'kensington',broc:'broccoli',lett:'lettuce'};
   var q=$('q').value.trim().toLowerCase().split(/\s+/).map(function(w){return SYN[w]||w}).join(' '),map={};
   var pv=prevDay(),P=pv?idx(pv):{};
   sups(sel).forEach(function(s){s.items.forEach(function(i){
+    if(i._bk)return;
     if(cat&&i.c!==cat)return;
     var k=key(i);
     if(!map[k])map[k]={k:k,c:i.c,p:pn(i),s:LP.normSpec(i.s),o:[],ch:false};
@@ -343,7 +386,14 @@ function draw(){
   });
   rows.sort(function(a,b){return a.c.localeCompare(b.c)||a.p.localeCompare(b.p)||a.s.localeCompare(b.s)});
   var L=$('list');L.innerHTML='';
-  if(!rows.length){L.appendChild(el('div','empty',chg?'No price changes.':'Nothing found.'));return}
+  if(bulk){drawBulk(L,q);return}
+  var hint=function(){
+    if(!q||chg||cat)return;
+    var n=0;sups(sel).forEach(function(s){s.items.forEach(function(i){if(i._bk&&typeof i.pr==='number'&&q.split(/\s+/).every(function(w){return (pn(i)+' '+(i.s||'')+' '+s.name+' '+(i.n||'')).toLowerCase().indexOf(w)>-1}))n++})});
+    if(!n)return;
+    var b=el('button','more','See '+n+' bulk offer'+(n===1?'':'s')+' for this search');b.onclick=function(){bulk=true;render()};L.appendChild(b);
+  };
+  if(!rows.length){L.appendChild(el('div','empty',chg?'No price changes.':'Nothing found.'));hint();return}
   var last='',card=null,lp='';
   rows.forEach(function(r){
     if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
@@ -374,10 +424,11 @@ function draw(){
     var pan=el('div','pan');pan.hidden=true;card.appendChild(pan);
     line.onclick=function(){if(pan.hidden){fillPan(pan,r.k);pan.hidden=false}else{pan.hidden=true}};
   });
+  hint();
 }
 $('q').addEventListener('input',draw);
 $('dsel').addEventListener('change',function(){sel=$('dsel').value;render()});
-fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
+fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i);i._bk=isBulk(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
 })();
 </script>
 </body></html>
