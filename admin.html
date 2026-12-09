@@ -23,7 +23,9 @@ td input,td select{width:100%;padding:5px;font-size:14px}
 .msg{margin-top:10px;font-size:15px}.ok{color:#1f7a45;font-weight:600}.bad{color:#c0392b;font-weight:600}
 .box{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:12px;margin-top:10px}
 .sh{display:flex;gap:8px;align-items:center}.sh input{flex:1;font-weight:600}
-.ed{margin:0 0 10px}.er2{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid #dfe4dc;font-size:14px}.er2 span{flex:1}
+.ed{margin:0 0 14px}.etop{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.etop input{flex:1 1 200px}.etop select{flex:0 1 180px}
+.er3{border:1px solid #dfe4dc;border-radius:10px;padding:8px;margin:6px 0;background:#fff}.er3.del{opacity:.45;text-decoration:line-through}
+.erow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:4px 0}.ef{display:flex;flex-direction:column;flex:1 1 auto;font-size:12px;color:#5a6b5e;min-width:0}.ef input,.ef select{padding:7px 8px;font-size:15px;width:100%;box-sizing:border-box}.erow button{padding:8px 12px}
 .cp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 8px;font-size:14px}
 .dy{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #dfe4dc;font-size:14px}
 summary{cursor:pointer;font-weight:600}
@@ -240,36 +242,85 @@ async function openEdit(d,host){
   try{
     var cur=await loadData(),day=cur.data.days[d];
     if(!day){host.textContent='That day was not found.';return}
+    day.suppliers.forEach(function(sp){sp.items.forEach(function(i){i._sup=sp.name})});
+    var fresh=[];
     host.innerHTML='';
-    var q=document.createElement('input');q.type='search';q.placeholder='Type a product to find its lines, for example lettuce';
+    var top=document.createElement('div');top.className='etop';
+    var q=document.createElement('input');q.type='search';q.placeholder='Search a product or supplier';
+    var ss=document.createElement('select');
+    var o0=document.createElement('option');o0.value='';o0.textContent='All suppliers';ss.appendChild(o0);
+    day.suppliers.map(function(x){return x.name}).sort().forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n;ss.appendChild(o)});
+    var ab=document.createElement('button');ab.className='g';ab.textContent='+ Add a line';
+    top.appendChild(q);top.appendChild(ss);top.appendChild(ab);
     var list=document.createElement('div');
     var sv=document.createElement('button');sv.textContent='Save changes';sv.style.marginTop='8px';
-    host.appendChild(q);host.appendChild(list);host.appendChild(sv);
+    host.appendChild(top);host.appendChild(list);host.appendChild(sv);
+    function fld(ph,val,w,fn){var x=document.createElement('input');x.placeholder=ph;x.title=ph;x.value=val==null?'':val;x.dataset.w=w;x.oninput=function(){fn(x.value)};return x}
+    function lab(t,x){var w=document.createElement('label');w.className='ef';w.style.flex='1 1 '+(x.dataset.w||100)+'px';var sp=document.createElement('span');sp.textContent=t;w.appendChild(sp);w.appendChild(x);return w}
+    function row(i,isNew){
+      var r=document.createElement('div');r.className='er3'+(i._del?' del':'');
+      var a=document.createElement('div');a.className='erow';
+      a.appendChild(lab('Supplier',fld('Supplier',i._sup,130,function(v){i._sup=v})));
+      a.appendChild(lab('Product',fld('Product',i.p,140,function(v){i.p=v})));
+      a.appendChild(lab('Size / spec',fld('Size / spec, for example 10kg, Large',i.s,150,function(v){i.s=v})));
+      var b=document.createElement('div');b.className='erow';
+      var pi=fld('Price',i.pr,70,function(v){var n=parseFloat(v);i.pr=isNaN(n)?'':n});pi.type='number';pi.step='0.01';
+      b.appendChild(lab('Price $',pi));
+      b.appendChild(lab('Unit',fld('kg, each, ctn',i.u,70,function(v){i.u=v})));
+      b.appendChild(lab('Note',fld('Note, for example Special or Bulk: min 30 ctns',i.n,150,function(v){i.n=v})));
+      var cs=document.createElement('select');var cats=['Fruit','Vegetables'];
+      if(i.c&&cats.indexOf(i.c)<0)cats.push(i.c);
+      cats.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c;cs.appendChild(o)});
+      cs.value=i.c||'Vegetables';cs.onchange=function(){i.c=cs.value};
+      b.appendChild(lab('Group',cs));
+      var rb=document.createElement('button');rb.className='g';rb.textContent=(isNew||i._del)?(isNew?'Cancel':'Undo'):'Remove';
+      rb.onclick=function(){
+        if(isNew){fresh.splice(fresh.indexOf(i),1)}else{i._del=!i._del}
+        draw();
+      };
+      b.appendChild(rb);
+      r.appendChild(a);r.appendChild(b);return r;
+    }
     function draw(){
       list.innerHTML='';
-      var t=q.value.trim().toLowerCase();
-      if(!t){list.textContent='Type a product name above.';return}
+      fresh.forEach(function(i){list.appendChild(row(i,true))});
+      var t=q.value.trim().toLowerCase(),sf=ss.value.toLowerCase();
+      if(!t&&!sf){if(!fresh.length)list.appendChild(document.createTextNode('Type a product name above, or choose a supplier.'));return}
       var n=0;
       day.suppliers.forEach(function(sp){sp.items.forEach(function(i){
-        if((sp.name+' '+i.p+' '+i.s).toLowerCase().indexOf(t)<0)return;
-        n++;
-        var r=document.createElement('div');r.className='er2';
-        var tx=document.createElement('span');
-        tx.textContent=sp.name+': '+i.p+(i.s?', '+i.s:'')+(i.u?' (per '+i.u+')':'');
-        if(i._del)tx.style.textDecoration='line-through';
-        var pi=document.createElement('input');pi.type='number';pi.step='0.01';pi.value=i.pr;pi.style.width='90px';
-        pi.oninput=function(){var v=parseFloat(pi.value);if(!isNaN(v))i.pr=v};
-        var rb=document.createElement('button');rb.className='g';rb.textContent=i._del?'Undo':'Remove';
-        rb.onclick=function(){i._del=!i._del;draw()};
-        r.appendChild(tx);r.appendChild(pi);r.appendChild(rb);list.appendChild(r);
+        if(sf&&String(i._sup||'').toLowerCase()!==sf)return;
+        if(t&&((i._sup||'')+' '+i.p+' '+(i.s||'')+' '+(i.n||'')).toLowerCase().indexOf(t)<0)return;
+        n++;list.appendChild(row(i,false));
       })});
-      if(!n)list.textContent='Nothing found.';
+      if(!n)list.appendChild(document.createTextNode('Nothing found.'));
     }
-    q.oninput=draw;draw();
+    q.oninput=draw;ss.onchange=draw;
+    ab.onclick=function(){fresh.unshift({c:'Vegetables',p:'',s:'',pr:'',u:'',n:'',_sup:ss.value||''});draw()};
+    draw();
     sv.onclick=async function(){
       try{
-        day.suppliers.forEach(function(sp){sp.items=sp.items.filter(function(i){return !i._del})});
-        day.suppliers=day.suppliers.filter(function(sp){return sp.items.length});
+        var out=[],map={};
+        function put(name,dd,it){
+          var k=name.toLowerCase(),t=map[k];
+          if(!t){t=map[k]={name:name,d:dd,items:[]};out.push(t)}
+          t.items.push(it);
+        }
+        var all=[];
+        day.suppliers.forEach(function(sp){sp.items.forEach(function(i){if(!i._del)all.push({sp:sp,i:i})})});
+        fresh.forEach(function(i){all.push({sp:{d:''},i:i})});
+        for(var a=0;a<all.length;a++){
+          var i=all[a].i,nm=String(i._sup||'').trim(),p=String(i.p||'').trim();
+          if(!nm||!p||typeof i.pr!=='number'||isNaN(i.pr)){say('msg','Every line needs a supplier, a product and a price. Check the lines you added or changed.','bad');return}
+          i.p=p;i.s=String(i.s||'').trim();
+          if(String(i.u||'').trim())i.u=String(i.u).trim();else delete i.u;
+          if(String(i.n||'').trim())i.n=String(i.n).trim();else delete i.n;
+          delete i._sup;delete i._del;
+          var dd=all[a].sp.d;
+          if(!dd){var ex=day.suppliers.filter(function(x){return x.name.toLowerCase()===nm.toLowerCase()})[0];dd=ex?ex.d:undefined}
+          put(nm,dd,i);
+        }
+        out.forEach(function(x){if(x.d===undefined||x.d==='')delete x.d});
+        day.suppliers=out;
         day.u=new Date().toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
         await saveData(cur.data,cur.sha,'Edit prices for '+d);
         say('msg','Saved changes to '+d+'. The website updates in 1 to 2 minutes.','ok');showDays();
