@@ -101,7 +101,7 @@ function dates(){return Object.keys(D.days).sort().reverse()}
 function sups(d){return (D.days[d]&&D.days[d].suppliers)||[]}
 var BK=/\bmin\.?\s*\d|\bminimum\b|\b\d+\s*\+|\bor more\b|\bbulk\b|\bpallets?\b|\bbuy\s*\d+/i;
 function isBulk(i){return BK.test(String(i.s||'')+' '+String(i.n||''))}
-function bulkReq(i){var t=[];String(i.s||'').split(/\s*,\s*/).forEach(function(x){if(BK.test(x))t.push(x)});if(i.n&&BK.test(i.n))t.push(String(i.n).replace(/^bulk:\s*/i,''));return t.join(' · ')||'Bulk offer'}
+function bulkReq(i){var nt=i.n&&BK.test(i.n)?String(i.n).replace(/^bulk:\s*/i,'').replace(/^bulk buy,?\s*/i,''):'';if(nt)return nt.charAt(0).toUpperCase()+nt.slice(1);var t=[];String(i.s||'').split(/\s*,\s*/).forEach(function(x){if(BK.test(x))t.push(x)});if(i.n&&BK.test(i.n))t.push(String(i.n).replace(/^bulk:\s*/i,''));return t.join(' · ')||'Bulk offer'}
 function bulkBase(i){return String(LP.normSpec(i.s)||'').split(/\s*,\s*/).filter(function(x){return x&&!BK.test(x)}).join(', ')}
 function pn(i){return LP.canonProduct(i.p)}
 function key(i){return (pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()}
