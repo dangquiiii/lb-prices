@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>LB Prices: analysis</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--tx:#111;--mu:#5a655f;--ac:#0b5d2a;--line:#dfe3de;--soft:#eef1ec;--up:#b3261e;--dn:#0b6b2e;
+--fs-d:28px;--fs-t:19px;--fs-b:16px;--fs-s:13px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 var(--fs-b)/1.45 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+#root{max-width:960px;margin:0 auto;padding:0 12px 40px}
+.hd{background:var(--ac);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;margin:0 -12px}
+.hd .b{font-size:var(--fs-s);font-weight:700;letter-spacing:.1em}
+.hd h1{margin:4px 0 2px;font-size:var(--fs-d);line-height:1.15}
+.hd .m{font-size:var(--fs-s);opacity:.9}
+.tabs{display:flex;gap:2px;background:var(--soft);border-radius:12px;padding:3px;margin:12px 0;position:sticky;top:0;z-index:3}
+.tab{flex:1 1 0;border:0;background:transparent;border-radius:9px;padding:9px 2px;font:inherit;font-size:15px;color:#33403a;cursor:pointer;min-height:42px}
+.tab.on{background:#fff;color:var(--ac);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+h2{font-size:var(--fs-s);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:18px 2px 8px}
+h3{font-size:var(--fs-t);margin:0 0 4px}
+.mu{color:var(--mu);font-size:var(--fs-s)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi .v{font-size:var(--fs-t);font-weight:700}
+.kpi .l{font-size:var(--fs-s);color:var(--mu)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:var(--fs-s);color:var(--mu);font-weight:700;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:#f7f9f6}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+input,select,button{font:inherit;font-size:16px;border:1px solid #c9d0c9;border-radius:10px;padding:9px 12px;background:#fff;color:var(--tx)}
+button{cursor:pointer}
+button.pri{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 220px;min-width:0}
+.note{background:#fff8e1;border:1px solid #f2dc9b;border-radius:12px;padding:10px 12px;font-size:15px;margin-bottom:12px}
+svg.ch{width:100%;height:auto;display:block}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--fs-s);margin-top:6px}
+.lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;min-width:60px}
+.bar>span{display:block;height:100%;background:var(--ac)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px}
+.pill.g{background:#d3efd9;color:#0b5d2a}.pill.r{background:#fbe3e1;color:#8c1d17}.pill.y{background:#fff1c2;color:#6b4e00}
+.empty{color:var(--mu);padding:12px 2px}
+.qty{width:70px;text-align:right}
+a{color:var(--ac)}
+</style></head><body>
+<div id="root">
+<div class="hd"><div class="b">LAY BROTHERS · BUYER TOOLS</div><h1>Price analysis</h1><div class="m" id="cov">Loading price history…</div></div>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</div>
+<script src="parser.js"></script>
+<script>
+(function(){
+var LP=window.LBParser;
+var D={days:{}},DAYS=[],GROUPS={},GLIST=[],TAB='overview',SELG=null,WIN=28;
+var BK=/\bmin\.?\s*\d|\bminimum\b|\b\d+\s*\+|\bor more\b|\bbulk\b|\bpallets?\b|\bbuy\s*\d+/i;
+var COLORS=['#1f77b4','#d95f02','#7570b3','#e7298a','#66a61e','#a6761d','#1b9e77','#666666','#e6ab02','#17becf'];
+var ESS=[
+ {n:'Bananas',pk:'15kg box',wk:15,m:function(p,h){return p==='bananas'||p==='banana'}},
+ {n:'Broccoli',pk:'8kg box',wk:8,m:function(p,h){return p==='broccoli'}},
+ {n:'Continental Cucumber',pk:'15 per bag',wk:null,m:function(p,h){return p==='cucumbers'&&h('continental')}},
+ {n:'Lebanese Cucumber',pk:'10kg box',wk:10,m:function(p,h){return p==='cucumbers'&&h('lebanese')}},
+ {n:'Zucchini',pk:'10kg box',wk:10,m:function(p,h){return p==='zucchini'&&!h('white')}},
+ {n:'Gourmet Tomatoes',pk:'Large · 10kg box',wk:10,m:function(p,h,k){return p==='tomatoes'&&h('large')&&!/roma|cherry|truss|heirloom|mini/.test(h.s)&&(h('gourmet')||h('glasshouse')||k===10)}},
+ {n:'Truss Tomatoes',pk:'5kg tray',wk:5,m:function(p,h){return p==='tomatoes'&&h('truss')&&!h('cherry')}},
+ {n:'Eggplant',pk:'7kg box',wk:7,m:function(p,h){return p==='eggplant'&&!h('thai')}},
+ {n:'Iceberg Lettuce',pk:'12 per box',wk:null,m:function(p,h){return p==='iceberg lettuce'}}
+];
+
+function $(id){return document.getElementById(id)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function fm(d){return new Date(d+'T00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})}
+function fmw(d){return new Date(d+'T00:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})}
+function money(n){if(n==null||isNaN(n))return '–';if(Math.abs(n)>=1000)return '$'+Math.round(n).toLocaleString('en-AU');return '$'+(Math.round(n*100)%100===0&&n>=10?n.toFixed(0):n.toFixed(2))}
+function pct(x,d){if(x==null||!isFinite(x))return '–';var s=(x*100).toFixed(d==null?1:d);return (x>0?'+':'')+s+'%'}
+function mean(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
+function sd(a){if(a.length<2)return null;var m=mean(a);return Math.sqrt(a.reduce(function(s,x){return s+(x-m)*(x-m)},0)/(a.length-1))}
+function pn(i){return LP.canonProduct(i.p)}
+function dayDiff(a,b){return Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5)}
+function addDays(d,n){var t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return t.toISOString().slice(0,10)}
+function mkey(d){return d.slice(0,7)}
+function prevMonth(m){var y=+m.slice(0,4),mo=+m.slice(5,7)-1;if(mo<1){mo=12;y--}return y+'-'+(mo<10?'0':'')+mo}
+
+/* ---------- load: live data.json + every month in history/ ---------- */
+function getJSON(u){return fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
+getJSON('data.json').then(function(live){
+  live=live||{days:{}};
+  var ks=Object.keys(live.days||{}).sort();
+  var lo=ks.length?mkey(ks[0]):'9999',m=ks.length?mkey(ks[ks.length-1]):new Date().toISOString().slice(0,7),n=0;
+  /* walk back one month at a time; stop at the first missing file older than the live data */
+  function step(){
+    return getJSON('history/'+m+'.json').then(function(h){
+      if(h&&h.days)Object.keys(h.days).forEach(function(k){D.days[k]=h.days[k]});
+      else if(m<lo)return;
+      m=prevMonth(m);if(++n<120)return step();
+    });
+  }
+  return step().then(function(){Object.keys(live.days||{}).forEach(function(k){D.days[k]=live.days[k]});prep()});
+}).catch(function(e){$('cov').textContent='Could not load prices: '+e.message});
+
+function prep(){
+  DAYS=Object.keys(D.days).sort();
+  DAYS.forEach(function(d){
+    (D.days[d].suppliers||[]).forEach(function(s){(s.items||[]).forEach(function(i){
+      if(LP.fixItem)LP.fixItem(i);
+      if(i.c==='Herbs'||i.c==='Mushrooms')i.c='Vegetables';
+      if(typeof i.pr!=='number'||BK.test(String(i.s||'')+' '+String(i.n||'')))return;
+      var pk=LP.perKg(i),kg=LP.packKg(i),gk,lab;
+      if(pk!=null){gk=(pn(i)+'|'+LP.specNoPack(i)).toLowerCase()+'|kg';lab=LP.specNoPack(i)}
+      else{gk=(pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()+'|u:'+(i.u||'');lab=LP.normSpec(i.s)}
+      var g=GROUPS[gk]||(GROUPS[gk]={k:gk,p:pn(i),s:lab,kg:pk!=null,u:i.u||'',c:i.c||'',by:{}});
+      var day=g.by[d]||(g.by[d]=[]);
+      var v=pk!=null?pk:i.pr;
+      var ex=day.filter(function(x){return x.sup===s.name})[0];
+      if(ex){if(v<ex.v){ex.v=v;ex.pr=i.pr;ex.kgs=kg}}else day.push({sup:s.name,v:v,pr:i.pr,kgs:kg});
+    })});
+  });
+  GLIST=Object.keys(GROUPS).map(function(k){
+    var g=GROUPS[k];g.days=Object.keys(g.by).sort();
+    g.best=g.days.map(function(d){var a=g.by[d].slice().sort(function(x,y){return x.v-y.v});return {d:d,v:a[0].v,sup:a[0].sup,n:a.length,all:a}});
+    g.name=g.p+(g.s?' · '+g.s:'')+(g.kg?' (per kg)':g.u?' (per '+g.u+')':' (per pack)');
+    return g;
+  }).sort(function(a,b){return b.days.length-a.days.length||a.name.localeCompare(b.name)});
+  var sups={};DAYS.forEach(function(d){(D.days[d].suppliers||[]).forEach(function(s){sups[s.name.toLowerCase()]=1})});
+  $('cov').textContent=DAYS.length?(DAYS.length+' days of prices · '+fm(DAYS[0])+' to '+fm(DAYS[DAYS.length-1])+' · '+Object.keys(sups).length+' suppliers · '+GLIST.length+' items tracked'):'No prices saved yet.';
+  if(!SELG&&GLIST.length){var e=GLIST.filter(function(g){return /broccoli/i.test(g.p)})[0];SELG=(e||GLIST[0]).k}
+  tabs();show();
+}
+
+/* ---------- tabs ---------- */
+var TABS=[['overview','Overview'],['item','Item'],['suppliers','Suppliers'],['savings','Savings'],['export','Export']];
+function tabs(){var t=$('tabs');t.innerHTML='';TABS.forEach(function(x){var b=el('button','tab'+(TAB===x[0]?' on':''),x[1]);b.onclick=function(){TAB=x[0];tabs();show();window.scrollTo(0,0)};t.appendChild(b)})}
+function show(){var v=$('view');v.innerHTML='';if(!DAYS.length){v.appendChild(el('div','empty','No prices saved yet.'));return}
+  if(DAYS.length<20)v.appendChild(el('div','note','Only '+DAYS.length+' days of prices so far. Trends and forecasts become reliable after about 4 weeks of daily prices. Keep saving every day.'));
+  ({overview:vOverview,item:vItem,suppliers:vSuppliers,savings:vSavings,export:vExport})[TAB](v)}
+function openItem(k){SELG=k;TAB='item';tabs();show();window.scrollTo(0,0)}
+
+/* ---------- helpers on groups ---------- */
+function lastDay(){return DAYS[DAYS.length-1]}
+function inWin(d,end,n){return dayDiff(d,end)>=0&&dayDiff(d,end)<n}
+function bestOn(g,d){var a=g.by[d];if(!a)return null;return a.reduce(function(m,x){return !m||x.v<m.v?x:m},null)}
+function nearestBefore(g,d,gap){/* best on the latest price day at least `gap` days before d */
+  for(var i=g.best.length-1;i>=0;i--){if(dayDiff(g.best[i].d,d)>=gap)return g.best[i]}return null}
+function unit(g){return g.kg?'/kg':(g.u?'/'+g.u:'')}
+
+/* ---------- OVERVIEW ---------- */
+function vOverview(v){
+  var L=lastDay();
+  /* basket index */
+  function basket(gap){var r=[];GLIST.forEach(function(g){var t=bestOn(g,L);if(!t)return;var o=nearestBefore(g,L,gap);if(!o||dayDiff(o.d,L)>gap+6)return;r.push(t.v/o.v-1)});return r.length?{v:mean(r),n:r.length}:null}
+  var b7=basket(7),b28=basket(28),b1=null;
+  var pd=DAYS.length>1?DAYS[DAYS.length-2]:null;
+  if(pd){var r=[];GLIST.forEach(function(g){var t=bestOn(g,L),o=bestOn(g,pd);if(t&&o)r.push(t.v/o.v-1)});if(r.length)b1={v:mean(r),n:r.length}}
+  v.appendChild(el('h2',null,'Prices for '+fmw(L)));
+  var k=el('div','kpis');
+  function kpi(l,val,sub,cls){var c=el('div','kpi');var x=el('div','v'+(cls?' '+cls:''),val);c.appendChild(x);c.appendChild(el('div','l',l+(sub?' · '+sub:'')));k.appendChild(c)}
+  kpi('vs previous price day',b1?pct(b1.v):'–',b1?b1.n+' items':'',b1?(b1.v>0?'up':'dn'):'');
+  kpi('vs a week earlier',b7?pct(b7.v):'–',b7?b7.n+' items':'need 1 week',b7?(b7.v>0?'up':'dn'):'');
+  kpi('vs 4 weeks earlier',b28?pct(b28.v):'–',b28?b28.n+' items':'need 4 weeks',b28?(b28.v>0?'up':'dn'):'');
+  var tq=0;(D.days[L].suppliers||[]).forEach(function(s){tq+=(s.items||[]).length});
+  kpi('quotes received',String(tq),(D.days[L].suppliers||[]).length+' suppliers');
+  v.appendChild(k);
+  v.appendChild(el('div','mu','Price change = average change in the cheapest price of each item that was quoted on both days (same pack size).'));
+
+  /* buy signals: today vs 4-week average */
+  var sig=[];
+  GLIST.forEach(function(g){var t=bestOn(g,L);if(!t)return;
+    var prior=g.best.filter(function(x){return x.d<L&&inWin(x.d,L,29)}).map(function(x){return x.v});
+    if(prior.length<3)return;var a=mean(prior);sig.push({g:g,t:t,a:a,d:t.v/a-1,n:prior.length})});
+  var cheap=sig.filter(function(x){return x.d<=-0.1}).sort(function(a,b){return a.d-b.d}),dear=sig.filter(function(x){return x.d>=0.1}).sort(function(a,b){return b.d-a.d});
+  v.appendChild(el('h2',null,'Buy signals: today vs 4-week average'));
+  var c=el('div','card');
+  if(!sig.length)c.appendChild(el('div','empty','Needs at least 4 days of prices for an item. Check back after a few more days.'));
+  else{
+    c.appendChild(el('div','mu','Compares today\'s cheapest price with that item\'s average cheapest price over the last 4 weeks. 10% or more below = good time to buy or push volume. 10% or more above = check substitutes or negotiate.'));
+    sigTable(c,'Cheaper than usual ('+cheap.length+')',cheap,'g');
+    sigTable(c,'Dearer than usual ('+dear.length+')',dear,'r');
+  }
+  v.appendChild(c);
+
+  /* movers since previous day */
+  if(pd){
+    var mv=[];GLIST.forEach(function(g){var t=bestOn(g,L),o=bestOn(g,pd);if(t&&o&&Math.abs(t.v-o.v)>0.001)mv.push({g:g,t:t,o:o,d:t.v/o.v-1})});
+    mv.sort(function(a,b){return Math.abs(b.d)-Math.abs(a.d)});
+    v.appendChild(el('h2',null,'Biggest moves since '+fm(pd)));
+    var c2=el('div','card');
+    if(!mv.length)c2.appendChild(el('div','empty','No cheapest prices changed.'));
+    else{var tb=tbl(c2,['Item','Was','Now','Change']);mv.slice(0,12).forEach(function(x){row(tb,[x.g.name,money(x.o.v)+unit(x.g),money(x.t.v)+unit(x.g)+' '+x.t.sup,[pct(x.d),x.d>0?'up':'dn']],function(){openItem(x.g.k)})})}
+    v.appendChild(c2);
+  }
+
+  /* volatility */
+  var vol=[];GLIST.forEach(function(g){var a=g.best.filter(function(x){return inWin(x.d,L,WIN)}).map(function(x){return x.v});if(a.length>=5){var m=mean(a);vol.push({g:g,cv:sd(a)/m,mn:Math.min.apply(null,a),mx:Math.max.apply(null,a),n:a.length})}});
+  vol.sort(function(a,b){return b.cv-a.cv});
+  v.appendChild(el('h2',null,'Most unstable prices (last 4 weeks)'));
+  var c3=el('div','card');
+  if(!vol.length)c3.appendChild(el('div','empty','Needs at least 5 days of prices per item.'));
+  else{c3.appendChild(el('div','mu','Price swing = coefficient of variation (standard deviation ÷ average) of the cheapest daily price. High swing items are where checking prices every day saves the most.'));
+    var tb3=tbl(c3,['Item','Low','High','Swing']);vol.slice(0,10).forEach(function(x){row(tb3,[x.g.name,money(x.mn),money(x.mx),(x.cv*100).toFixed(0)+'%'],function(){openItem(x.g.k)})})}
+  v.appendChild(c3);
+}
+function sigTable(c,title,arr,cls){c.appendChild(el('h3',null,title));if(!arr.length){c.appendChild(el('div','empty','None today.'));return}
+  var tb=tbl(c,['Item','Today','4-wk avg','Diff']);
+  arr.slice(0,15).forEach(function(x){row(tb,[x.g.name,money(x.t.v)+unit(x.g)+' '+x.t.sup,money(x.a)+unit(x.g),[pct(x.d,0),cls==='g'?'dn':'up']],function(){openItem(x.g.k)})})}
+function tbl(c,h){var w=el('div','scroll'),t=el('table'),tr=el('tr');h.forEach(function(x,i){tr.appendChild(el('th',i>0&&i===h.length-1?'n':null,x))});var th=el('thead');th.appendChild(tr);t.appendChild(th);var tb=el('tbody');t.appendChild(tb);w.appendChild(t);c.appendChild(w);return tb}
+function row(tb,cells,click){var tr=el('tr',click?'click':null);cells.forEach(function(x,i){var td=el('td',i>0&&i===cells.length-1?'n':null);if(Array.isArray(x)){td.textContent=x[0];if(x[1])td.className+=' '+x[1]}else td.textContent=x;tr.appendChild(td)});if(click)tr.onclick=click;tb.appendChild(tr);return tr}
+
+/* ---------- forecasting: damped Holt, parameters picked by one-step error ---------- */
+function holt(y,a,b,phi){var l=y[0],t=y.length>1?y[1]-y[0]:0,f=[],e=[];
+  for(var i=1;i<y.length;i++){var p=l+phi*t;f.push(p);e.push(y[i]-p);var ln=a*y[i]+(1-a)*(l+phi*t);t=b*(ln-l)+(1-b)*phi*t;l=ln}
+  return {l:l,t:t,e:e,f:f}}
+function forecast(y,h){
+  if(y.length<6)return null;
+  var best=null;[.2,.35,.5,.65,.8].forEach(function(a){[.05,.1,.2,.3].forEach(function(b){var r=holt(y,a,b,.9);var s=r.e.slice(1).reduce(function(s,x){return s+x*x},0);if(!best||s<best.s)best={a:a,b:b,s:s,r:r}})});
+  var r=best.r,sig=sd(r.e.slice(1))||0,out=[];
+  for(var k=1;k<=h;k++){var damp=0;for(var j=1;j<=k;j++)damp+=Math.pow(.9,j);var p=r.l+damp*r.t;var w=1.28*sig*Math.sqrt(1+(k-1)*best.a*best.a);out.push({p:p,lo:Math.max(0,p-w),hi:p+w})}
+  /* backtest: last up to 10 one-step errors vs naive */
+  var n=Math.min(10,y.length-3),mae=0,nai=0;
+  for(var i=y.length-n;i<y.length;i++){var rr=holt(y.slice(0,i),best.a,best.b,.9);mae+=Math.abs(y[i]-(rr.l+.9*rr.t));nai+=Math.abs(y[i]-y[i-1])}
+  return {f:out,mae:mae/n,naive:nai/n,a:best.a,b:best.b}}
+
+/* ---------- ITEM ---------- */
+function vItem(v){
+  var c=el('div','card'),r=el('div','row');
+  var inp=el('input','grow');inp.setAttribute('list','glist');inp.placeholder='Type an item, for example broccoli';
+  var dl=el('datalist');dl.id='glist';GLIST.forEach(function(g){var o=el('option');o.value=g.name;dl.appendChild(o)});
+  var g=GROUPS[SELG]||GLIST[0];inp.value=g?g.name:'';
+  inp.onchange=function(){var m=GLIST.filter(function(x){return x.name===inp.value})[0];if(m){SELG=m.k;show()}};
+  inp.onfocus=function(){inp.select()};
+  r.appendChild(inp);c.appendChild(r);c.appendChild(dl);
+  c.appendChild(el('div','mu','Items are tracked by product, variety and size. Prices with a pack weight are compared per kg, so different box sizes line up.'));
+  v.appendChild(c);
+  if(!g)return;
+  var L=lastDay(),ys=g.best.map(function(x){return x.v}),last=g.best[g.best.length-1];
+  var w4=g.best.filter(function(x){return inWin(x.d,L,WIN)}).map(function(x){return x.v});
+  var w1=nearestBefore(g,last.d,7);
+  v.appendChild(el('h2',null,g.name));
+  var k=el('div','kpis');
+  function kpi(l,val,cls){var cc=el('div','kpi');cc.appendChild(el('div','v'+(cls?' '+cls:''),val));cc.appendChild(el('div','l',l));k.appendChild(cc)}
+  kpi('Latest cheapest · '+fm(last.d)+' · '+last.sup,money(last.v)+unit(g));
+  kpi('4-week average',w4.length?money(mean(w4))+unit(g):'–');
+  if(w4.length&&last.d===L){var dd=last.v/mean(w4)-1;kpi('Latest vs 4-week average',pct(dd,0),dd>0?'up':'dn')}
+  kpi('vs a week earlier',w1?pct(last.v/w1.v-1,0):'–',w1?(last.v>w1.v?'up':'dn'):'');
+  kpi('4-week low / high',w4.length?money(Math.min.apply(null,w4))+' / '+money(Math.max.apply(null,w4)):'–');
+  kpi('Price swing (4 weeks)',w4.length>=5?((sd(w4)/mean(w4))*100).toFixed(0)+'%':'–');
+  v.appendChild(k);
+
+  var fc=forecast(ys,3);
+  var cc=el('div','card');cc.appendChild(chart(g,fc));v.appendChild(cc);
+
+  /* forecast */
+  v.appendChild(el('h2',null,'Forecast: next 3 price days'));
+  var cf=el('div','card');
+  if(!fc){cf.appendChild(el('div','empty','Needs at least 6 days of prices for this item ('+ys.length+' so far).'))}
+  else{
+    var tb=tbl(cf,['Price day','Expected','Likely range (80%)']);
+    fc.f.forEach(function(x,i){row(tb,['+'+(i+1),money(x.p)+unit(g),money(x.lo)+' – '+money(x.hi)])});
+    var better=fc.mae<fc.naive*0.95;
+    cf.appendChild(el('div','mu','Method: damped trend exponential smoothing (Holt), tuned on this item\'s own history. Typical error on recent days: ±'+money(fc.mae)+'. Simply using the last price would have been off by ±'+money(fc.naive)+'. '+(better?'The forecast has beaten "same as last time" recently.':'Right now the forecast is no better than "same as last time", so treat today\'s price as the best guess.')));
+  }
+  /* weekday pattern */
+  var wk=weekday(g);if(wk)cf.appendChild(wk);
+  v.appendChild(cf);
+
+  /* suppliers for this item */
+  v.appendChild(el('h2',null,'Suppliers for this item (last 4 weeks)'));
+  var cs=el('div','card'),S={};
+  g.days.filter(function(d){return inWin(d,L,WIN)}).forEach(function(d){var a=g.by[d],bv=Math.min.apply(null,a.map(function(x){return x.v}));
+    a.forEach(function(x){var s=S[x.sup]||(S[x.sup]={sup:x.sup,n:0,w:0,sum:0,gap:[],last:null});s.n++;s.sum+=x.v;if(a.length>1){s.gap.push(x.v/bv-1);if(Math.abs(x.v-bv)<0.001)s.w++}s.last={d:d,v:x.v}})});
+  var arr=Object.keys(S).map(function(k){return S[k]}).sort(function(a,b){return a.sum/a.n-b.sum/b.n});
+  if(!arr.length)cs.appendChild(el('div','empty','No quotes in the last 4 weeks.'));
+  else{var tb2=tbl(cs,['Supplier','Days quoted','Times cheapest','Avg price','Above cheapest']);
+    arr.forEach(function(s){row(tb2,[s.sup,String(s.n),s.gap.length?s.w+' of '+s.gap.length:'–',money(s.sum/s.n)+unit(g),s.gap.length?pct(mean(s.gap),0):'–'])})}
+  v.appendChild(cs);
+
+  /* history */
+  v.appendChild(el('h2',null,'Daily history'));
+  var ch=el('div','card'),tb3=tbl(ch,['Delivery day','Cheapest','Supplier','Quotes']);
+  g.best.slice().reverse().slice(0,40).forEach(function(x){row(tb3,[fmw(x.d),money(x.v)+unit(g),x.sup,x.all.map(function(q){return q.sup+' '+money(q.v)}).join(', ')])});
+  v.appendChild(ch);
+}
+function weekday(g){
+  if(g.best.length<14||dayDiff(g.best[0].d,g.best[g.best.length-1].d)<21)return null;
+  var W={},N=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  for(var i=0;i<g.best.length;i++){var x=g.best[i],win=g.best.filter(function(y){return Math.abs(dayDiff(y.d,x.d))<=3}).map(function(y){return y.v});var base=mean(win);if(!base)continue;var wd=new Date(x.d+'T00:00').getDay();(W[wd]=W[wd]||[]).push(x.v/base-1)}
+  var rows=Object.keys(W).filter(function(k){return W[k].length>=2}).map(function(k){return {d:+k,v:mean(W[k]),n:W[k].length}});
+  if(rows.length<2)return null;rows.sort(function(a,b){return a.v-b.v});
+  var box=el('div');box.appendChild(el('h3',null,'Day of the week pattern'));
+  box.appendChild(el('div','mu','Usually cheapest for '+N[rows[0].d]+' delivery ('+pct(rows[0].v,0)+' vs the surrounding days) and dearest for '+N[rows[rows.length-1].d]+' ('+pct(rows[rows.length-1].v,0)+'). Based on '+g.best.length+' price days.'));
+  return box}
+
+/* ---------- SVG chart ---------- */
+function chart(g,fc){
+  var NS='http://www.w3.org/2000/svg',W=680,H=280,P={l:52,r:14,t:14,b:34};
+  var ds=g.days.slice();var nF=fc?fc.f.length:0;
+  var allv=[];g.days.forEach(function(d){g.by[d].forEach(function(x){allv.push(x.v)})});if(fc)fc.f.forEach(function(x){allv.push(x.lo,x.hi)});
+  var mn=Math.min.apply(null,allv),mx=Math.max.apply(null,allv);if(mx-mn<0.01){mx+=1;mn=Math.max(0,mn-1)}var pad=(mx-mn)*.08;mn=Math.max(0,mn-pad);mx+=pad;
+  var N=ds.length+nF;function X(i){return P.l+(N<=1?0:i*(W-P.l-P.r)/(N-1))}function Y(v){return P.t+(1-(v-mn)/(mx-mn))*(H-P.t-P.b)}
+  var svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('class','ch');
+  function add(t,a,txt){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+  for(var gi=0;gi<=4;gi++){var vv=mn+(mx-mn)*gi/4,yy=Y(vv);add('line',{x1:P.l,x2:W-P.r,y1:yy,y2:yy,stroke:'#e6e9e4'});add('text',{x:P.l-6,y:yy+4,'text-anchor':'end','font-size':11,fill:'#5a655f'},money(vv))}
+  var step=Math.max(1,Math.ceil(ds.length/7));ds.forEach(function(d,i){if(i%step===0||i===ds.length-1)add('text',{x:X(i),y:H-12,'text-anchor':'middle','font-size':11,fill:'#5a655f'},fm(d))});
+  if(fc){var i0=ds.length-1,pts=[X(i0)+','+Y(g.best[i0].v)];fc.f.forEach(function(x,i){pts.push(X(i0+1+i)+','+Y(x.hi))});for(var j=fc.f.length-1;j>=0;j--)pts.push(X(i0+1+j)+','+Y(fc.f[j].lo));
+    add('polygon',{points:pts.join(' '),fill:'#0b5d2a',opacity:.12});
+    add('polyline',{points:[X(i0)+','+Y(g.best[i0].v)].concat(fc.f.map(function(x,i){return X(i0+1+i)+','+Y(x.p)})).join(' '),fill:'none',stroke:'#0b5d2a','stroke-width':2.5,'stroke-dasharray':'6 5'});
+    add('text',{x:X(i0+1),y:P.t+10,'font-size':11,fill:'#0b5d2a'},'forecast')}
+  var sups={};g.days.forEach(function(d){g.by[d].forEach(function(x){sups[x.sup]=(sups[x.sup]||0)+1})});
+  var sl=Object.keys(sups).sort(function(a,b){return sups[b]-sups[a]}).slice(0,8),leg=el('div','lg');
+  sl.forEach(function(s,si){var col=COLORS[si%COLORS.length],pts=[];ds.forEach(function(d,i){var x=g.by[d].filter(function(q){return q.sup===s})[0];if(x)pts.push([X(i),Y(x.v)])});
+    if(pts.length>1)add('polyline',{points:pts.map(function(p){return p.join(',')}).join(' '),fill:'none',stroke:col,'stroke-width':1.5,opacity:.8});
+    pts.forEach(function(p){add('circle',{cx:p[0],cy:p[1],r:2.5,fill:col})});
+    var it=el('span');var ii=el('i');ii.style.background=col;it.appendChild(ii);it.appendChild(document.createTextNode(s));leg.appendChild(it)});
+  /* 7-point moving average of the cheapest */
+  if(g.best.length>=7){var ma=[];g.best.forEach(function(x,i){if(i>=6)ma.push(X(i)+','+Y(mean(g.best.slice(i-6,i+1).map(function(z){return z.v}))))});add('polyline',{points:ma.join(' '),fill:'none',stroke:'#999','stroke-width':2,'stroke-dasharray':'2 4'})}
+  add('polyline',{points:g.best.map(function(x,i){return X(i)+','+Y(x.v)}).join(' '),fill:'none',stroke:'#111','stroke-width':3});
+  var wrap=el('div');wrap.appendChild(svg);
+  var l2=el('div','lg');[['#111','Cheapest each day'],['#999','7-day average'],['#0b5d2a','Forecast + likely range']].forEach(function(x){var it=el('span');var ii=el('i');ii.style.background=x[0];it.appendChild(ii);it.appendChild(document.createTextNode(x[1]));l2.appendChild(it)});
+  wrap.appendChild(l2);wrap.appendChild(leg);
+  wrap.appendChild(el('div','mu',g.kg?'Prices shown per kg.':'Prices shown per pack as quoted.'));
+  return wrap}
+
+/* ---------- SUPPLIERS (scorecard) ---------- */
+function vSuppliers(v){
+  var L=lastDay(),winDays=DAYS.filter(function(d){return inWin(d,L,WIN)}),S={};
+  winDays.forEach(function(d){(D.days[d].suppliers||[]).forEach(function(s){var x=S[s.name.toLowerCase()]||(S[s.name.toLowerCase()]={name:s.name,days:0,items:0,comp:0,win:0,gap:[]});x.days++;x.items+=(s.items||[]).length})});
+  GLIST.forEach(function(g){winDays.forEach(function(d){var a=g.by[d];if(!a||a.length<2)return;var bv=Math.min.apply(null,a.map(function(x){return x.v}));
+    a.forEach(function(x){var s=S[x.sup.toLowerCase()];if(!s)return;s.comp++;if(Math.abs(x.v-bv)<0.001)s.win++;s.gap.push(x.v/bv-1)})})});
+  var arr=Object.keys(S).map(function(k){return S[k]}).sort(function(a,b){return (b.comp?b.win/b.comp:0)-(a.comp?a.win/a.comp:0)});
+  v.appendChild(el('h2',null,'Supplier scorecard · last 4 weeks ('+winDays.length+' price days)'));
+  var c=el('div','card');
+  c.appendChild(el('div','mu','Sent prices: how many price days the supplier sent a list. Head-to-head: items where 2 or more suppliers quoted the same product and size on the same day. Times cheapest: share of those they won. Above cheapest: how much dearer they were on average, so 0% means always cheapest.'));
+  var tb=tbl(c,['Supplier','Sent prices','Items per list','Head-to-head','Times cheapest','Above cheapest']);
+  arr.forEach(function(s){var tr=row(tb,[s.name,s.days+' of '+winDays.length,String(Math.round(s.items/s.days)),String(s.comp),s.comp?Math.round(100*s.win/s.comp)+'%':'–',s.gap.length?pct(mean(s.gap),0):'–']);
+    if(s.comp){var td=tr.children[4];var bar=el('div','bar');var sp=el('span');sp.style.width=Math.round(100*s.win/s.comp)+'%';bar.appendChild(sp);td.appendChild(bar)}});
+  v.appendChild(c);
+  v.appendChild(el('div','mu','Use this for supplier reviews: a supplier who is rarely cheapest but always sends a full list may still be worth keeping for reliability. Price is one part of a supplier review; also weigh quality, fill rate and delivery.'));
+}
+
+/* ---------- SAVINGS (cost avoidance on regular items) ---------- */
+function vSavings(v){
+  var Q={};try{Q=JSON.parse(localStorage.getItem('lbqty')||'{}')}catch(e){}
+  var DEF='';try{DEF=localStorage.getItem('lbdef')||''}catch(e){}
+  var L=lastDay(),winDays=DAYS.filter(function(d){return inWin(d,L,WIN)});
+  var supNames={};winDays.forEach(function(d){(D.days[d].suppliers||[]).forEach(function(s){supNames[s.name]=1})});
+  v.appendChild(el('h2',null,'Savings on regular items · last 4 weeks'));
+  var c=el('div','card');
+  c.appendChild(el('div','mu','Enter roughly how many boxes all shops buy per week. Figures are cost avoidance, not hard savings: the gap between the cheapest quote and the other quotes for the same item on the same day. Hard savings need what you actually paid.'));
+  var r=el('div','row');r.appendChild(el('span',null,'Compare with a usual supplier:'));
+  var sel=el('select');var o0=el('option',null,'Average of other suppliers');o0.value='';sel.appendChild(o0);
+  Object.keys(supNames).sort().forEach(function(n){var o=el('option',null,n);o.value=n;sel.appendChild(o)});sel.value=DEF;
+  sel.onchange=function(){try{localStorage.setItem('lbdef',sel.value)}catch(e){}show()};r.appendChild(sel);c.appendChild(r);
+  var tb=tbl(c,['Item','Boxes / week','Avg cheapest','Avg compared','Saved per box','Per week']);
+  var tot=0;
+  ESS.forEach(function(e){
+    var gapList=[],bestL=[],cmpL=[];
+    winDays.forEach(function(d){var offers=[];(D.days[d].suppliers||[]).forEach(function(s){(s.items||[]).forEach(function(i){
+      if(typeof i.pr!=='number'||BK.test(String(i.s||'')+' '+String(i.n||'')))return;
+      var sp=LP.normSpec(i.s).toLowerCase(),k=LP.packKg(i),h=function(w){return sp.indexOf(w)>-1};h.s=sp;
+      if(!e.m(pn(i).toLowerCase(),h,k))return;if(e.wk!=null&&k!=null&&Math.abs(k-e.wk)>0.01)return;
+      if(e.wk!=null&&k==null&&i.u)return;
+      var ex=offers.filter(function(o){return o.sup===s.name})[0];if(ex){if(i.pr<ex.pr)ex.pr=i.pr}else offers.push({sup:s.name,pr:i.pr})})});
+      if(offers.length<2)return;offers.sort(function(a,b){return a.pr-b.pr});var b=offers[0].pr,cmp;
+      if(DEF){var dsup=offers.filter(function(o){return o.sup===DEF})[0];if(!dsup)return;cmp=dsup.pr}else cmp=mean(offers.slice(1).map(function(o){return o.pr}));
+      bestL.push(b);cmpL.push(cmp);gapList.push(cmp-b)});
+    var q=+Q[e.n]||0,per=gapList.length?mean(gapList):null,wkv=per!=null?per*q:0;tot+=wkv;
+    var tr=row(tb,[e.n+' · '+e.pk,'',bestL.length?money(mean(bestL)):'–',cmpL.length?money(mean(cmpL)):'–',per!=null?money(per)+' ('+gapList.length+' days)':'no comparison',q&&per!=null?money(wkv):'–']);
+    var inp=el('input','qty');inp.type='number';inp.min='0';inp.value=q||'';inp.placeholder='0';
+    inp.onchange=function(){Q[e.n]=+inp.value||0;try{localStorage.setItem('lbqty',JSON.stringify(Q))}catch(x){}show()};
+    tr.children[1].appendChild(inp);
+  });
+  v.appendChild(c);
+  var k=el('div','kpis');
+  [['Per week',money(tot)],['Per year (×52)',money(tot*52)]].forEach(function(x){var cc=el('div','kpi');cc.appendChild(el('div','v dn',x[1]));cc.appendChild(el('div','l','Cost avoidance '+x[0].toLowerCase()));k.appendChild(cc)});
+  v.appendChild(k);
+  v.appendChild(el('div','mu','For a CV or report, quote it as: "Comparing quotes from multiple suppliers daily avoided about '+money(tot*52)+' a year on 9 core lines (estimate, based on '+winDays.length+' price days)". Boxes per week are saved on this device only.'));
+}
+
+/* ---------- EXPORT ---------- */
+function vExport(v){
+  v.appendChild(el('h2',null,'Download data for Excel or Power BI'));
+  var c=el('div','card');
+  c.appendChild(el('div','mu','Every quote ever saved, one row per price. Opens in Excel, Google Sheets or Power BI. Includes days kept in the permanent history folder.'));
+  var b1=el('button','pri','All quotes (CSV)');b1.onclick=function(){dl('lb-quotes.csv',quotesCSV())};
+  var b2=el('button',null,'Cheapest per item per day (CSV)');b2.onclick=function(){dl('lb-daily-cheapest.csv',bestCSV())};
+  var r=el('div','row');r.style.marginTop='10px';r.appendChild(b1);r.appendChild(b2);c.appendChild(r);
+  c.appendChild(el('div','mu','Columns (all quotes): delivery_date, sent_date, weekday, supplier, category, product, spec, pack_kg, unit, price, price_per_kg, bulk, note.'));
+  v.appendChild(c);
+}
+function csvq(x){x=x==null?'':String(x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}
+function quotesCSV(){var out=['delivery_date,sent_date,weekday,supplier,category,product,spec,pack_kg,unit,price,price_per_kg,bulk,note'];
+  DAYS.forEach(function(d){var wd=new Date(d+'T00:00').toLocaleDateString('en-AU',{weekday:'short'});(D.days[d].suppliers||[]).forEach(function(s){(s.items||[]).forEach(function(i){
+    var pk=typeof i.pr==='number'?LP.perKg(i):null,kg=LP.packKg(i),bk=BK.test(String(i.s||'')+' '+String(i.n||''));
+    out.push([d,s.d||'',wd,s.name,i.c||'',pn(i),LP.specNoPack(i),kg==null?'':kg,i.u||'',typeof i.pr==='number'?i.pr:'',pk==null?'':pk.toFixed(4),bk?'yes':'no',i.n||''].map(csvq).join(','))})})});
+  return out.join('\n')}
+function bestCSV(){var out=['delivery_date,product,spec,basis,cheapest,cheapest_supplier,quotes,average_quote'];
+  GLIST.forEach(function(g){g.best.forEach(function(x){out.push([x.d,g.p,g.s,g.kg?'per kg':(g.u?'per '+g.u:'per pack'),x.v.toFixed(4),x.sup,x.n,mean(x.all.map(function(q){return q.v})).toFixed(4)].map(csvq).join(','))})});
+  return out.join('\n')}
+function dl(name,text){var b=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}),a=el('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+})();
+</script>
+</body></html>
