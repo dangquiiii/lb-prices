@@ -31,6 +31,8 @@ input,select,button{font:inherit;font-size:18px;color:var(--tx);background:#fff;
 .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px 4px}
 .chip{padding:12px 6px;border-radius:14px;font-size:17px;font-weight:700;cursor:pointer;text-align:center;line-height:1.15;min-height:52px}
 .ts{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.75);border-radius:10px;padding:5px 10px;font-size:16px;font-weight:700;margin-left:auto}
+.inst{margin:10px 0 0;width:100%;font-size:17px;padding:10px}
+.ih{background:#fff;color:#111;border-radius:10px;padding:10px 12px;margin-top:8px;font-size:16px;line-height:1.45}
 .off{display:block;background:#ffd24a;color:#111;font-weight:700;border-radius:8px;padding:6px 10px;font-size:15px;margin-top:8px}
 .bo{display:inline-block;background:#ffd24a;color:#111;font-size:13px;font-weight:800;border-radius:6px;padding:1px 7px;margin-top:2px}
 body.z1 .pad,body.z1 .chips,body.z1 .top{zoom:1.15}
@@ -97,6 +99,8 @@ details.bx[open]>summary:after{content:'▴'}
 <div id="oldtag"></div>
 <div class="dr"><label for="dsel">Other days:</label><select id="dsel"></select><button class="ts" id="ts" type="button" aria-label="Change text size">A+</button></div>
 <div id="offl"></div>
+<button class="ts inst" id="inst" type="button" hidden>📲 Add to my phone</button>
+<div id="instHelp" class="ih" hidden></div>
 </div>
 <div class="top"><input id="q" type="search" placeholder="Search, for example onion" autocomplete="off"></div>
 <div class="chips" id="chips"></div>
@@ -445,6 +449,14 @@ $('q').addEventListener('input',draw);
 var ZL=['A+','A++','A'],z=0;try{z=+localStorage.getItem('lbz')||0}catch(e){}
 function setZ(){document.body.classList.remove('z1','z2');if(z)document.body.classList.add('z'+z);$('ts').textContent=ZL[z];try{localStorage.setItem('lbz',z)}catch(e){}}
 $('ts').onclick=function(){z=(z+1)%3;setZ()};setZ();
+var dp=null,ios=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(!standalone)$('inst').hidden=false;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e});
+$('inst').onclick=function(){
+  if(dp){dp.prompt();dp=null;return}
+  var h=$('instHelp');h.hidden=!h.hidden;
+  h.innerHTML=ios?'<b>iPhone:</b> 1. Tap the <b>Share</b> button (square with an arrow) at the bottom of Safari.<br>2. Scroll down and tap <b>Add to Home Screen</b>.<br>3. Tap <b>Add</b>. The green LB icon appears on your phone.':'<b>Android:</b> 1. Tap the <b>three dots</b> at the top right of Chrome.<br>2. Tap <b>Add to Home screen</b> or <b>Install app</b>.<br>3. Tap <b>Add</b>. The green LB icon appears on your phone.';
+};
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 $('dsel').addEventListener('change',function(){sel=$('dsel').value;render()});
 fetch('data.json?'+Date.now()).then(function(r){if(r.headers.get('X-LB-Offline'))$('offl').appendChild(el('span','off','No internet. Showing the prices saved on this phone.'));return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i);if(i.c==='Herbs'||i.c==='Mushrooms')i.c='Vegetables';i._bk=isBulk(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
