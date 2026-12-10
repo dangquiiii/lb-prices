@@ -3,6 +3,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <title>LAY BROTHERS Veggies Pricelist</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0b5d2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LB Prices">
 <style>
 :root{--bg:#f4f5f2;--card:#fff;--tx:#111;--mu:#4a5550;--ac:#0b5d2a;--bd:#aeb9b1;--best:#d3efd9;--up:#b3261e;--dn:#0b6b2e;color-scheme:light}
 *{box-sizing:border-box}
@@ -22,8 +28,14 @@ body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.4 system-ui,-appl
 .top{position:sticky;top:0;background:var(--bg);padding:8px 12px;z-index:2;border-bottom:1px solid var(--bd)}
 input,select,button{font:inherit;font-size:18px;color:var(--tx);background:#fff;border:2px solid var(--bd);border-radius:12px;padding:12px 14px}
 #q{width:100%;padding:10px 14px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 4px;-webkit-overflow-scrolling:touch}
-.chip{flex:0 0 auto;padding:10px 16px;border-radius:24px;font-size:17px;font-weight:600;cursor:pointer}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px 4px}
+.chip{padding:12px 6px;border-radius:14px;font-size:17px;font-weight:700;cursor:pointer;text-align:center;line-height:1.15;min-height:52px}
+.ts{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.75);border-radius:10px;padding:5px 10px;font-size:16px;font-weight:700;margin-left:auto}
+.off{display:block;background:#ffd24a;color:#111;font-weight:700;border-radius:8px;padding:6px 10px;font-size:15px;margin-top:8px}
+.bo{display:inline-block;background:#ffd24a;color:#111;font-size:13px;font-weight:800;border-radius:6px;padding:1px 7px;margin-top:2px}
+body.z1 .pad,body.z1 .chips,body.z1 .top{zoom:1.15}
+body.z2 .pad,body.z2 .chips,body.z2 .top{zoom:1.3}
+body.z2 .chips{grid-template-columns:repeat(2,1fr)}
 .chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .pad{padding:0 12px}
 .sec{margin:14px 0 8px;font-size:20px;font-weight:800}
@@ -83,7 +95,8 @@ details.bx[open]>summary:after{content:'▴'}
 <div class="brand">LAY BROTHERS<span>Veggies Pricelist</span></div>
 <div class="d1" id="d1">Prices for</div><div class="d2" id="d2">Loading…</div><div class="d4" id="d4" hidden>delivery</div><div class="d3" id="d3"></div>
 <div id="oldtag"></div>
-<div class="dr"><label for="dsel">Other days:</label><select id="dsel"></select></div>
+<div class="dr"><label for="dsel">Other days:</label><select id="dsel"></select><button class="ts" id="ts" type="button" aria-label="Change text size">A+</button></div>
+<div id="offl"></div>
 </div>
 <div class="top"><input id="q" type="search" placeholder="Search, for example onion" autocomplete="off"></div>
 <div class="chips" id="chips"></div>
@@ -151,16 +164,16 @@ function tidy(e,lab){
   var en=e.n.toLowerCase();
   return String(lab||'').split(/\s*,\s*/).filter(function(t){var x=t.toLowerCase();return x&&en.indexOf(x)<0&&!/^(bags?|box|boxes|carton|tray|bin)$/.test(x)}).join(', ');
 }
-function essOffers(e,P){
+function essOffers(e,P,wantBulk){
   var out=[];
   sups(sel).forEach(function(s){s.items.forEach(function(i){
-    if(i._bk||typeof i.pr!=='number')return;
+    if(!!i._bk!==!!wantBulk||typeof i.pr!=='number')return;
     var sp=LP.normSpec(i.s).toLowerCase(),k=LP.packKg(i);
     var h=function(w){return sp.indexOf(w)>-1};h.s=sp;
     if(!e.m(pn(i).toLowerCase(),h,k))return;
     if(e.wk!=null&&k!=null&&Math.abs(k-e.wk)>0.01)return;
     var old=oldPr(P,s.name,i);
-    out.push({sup:s.name,pr:i.pr,u:i.u||'',lab:LP.specNoPack(i).replace(/(^|, )(Glasshouse|Gourmet)(?=,|$)/g,'$1$2'),n:i.n||'',dl:old!=null?i.pr-old:null});
+    out.push({bk:!!i._bk,req:i._bk?bulkReq(i):'',sup:s.name,pr:i.pr,u:i.u||'',lab:LP.specNoPack(i).replace(/(^|, )(Glasshouse|Gourmet)(?=,|$)/g,'$1$2'),n:i.n||'',dl:old!=null?i.pr-old:null});
   })});
   out.sort(function(a,b){return a.pr-b.pr});
   var seen={};  /* one line per supplier: their cheapest */
@@ -198,9 +211,9 @@ function render(){
   var ch=$('chips');ch.innerHTML='';
   var mk=function(label,on,fn){var b=el('button','chip'+(on?' on':''),label);b.onclick=fn;ch.appendChild(b)};
   mk('All',!cat&&!chg&&!bulk,function(){cat='';chg=false;bulk=false;render()});
-  mk('Changes',chg,function(){chg=!chg;bulk=false;render()});
+  Object.keys(cs).sort().forEach(function(c){mk(c,cat===c,function(){cat=(cat===c?'':c);bulk=false;chg=false;render()})});
   if(nb||bulk)mk('Bulk buy ('+nb+')',bulk,function(){bulk=!bulk;cat='';chg=false;render()});
-  Object.keys(cs).sort().forEach(function(c){mk(c,cat===c,function(){cat=(cat===c?'':c);bulk=false;render()})});
+  mk('Changes',chg,function(){chg=!chg;bulk=false;cat='';render()});
   draw();
 }
 function trend(k){
@@ -239,12 +252,14 @@ function summary(){
   var ed=el('div','ess');ed.appendChild(el('div','sec','★ Items you buy most'));
   var ec=el('div','card');
   ESS.forEach(function(e){
-    var o=essOffers(e,P),row=el('div','er'),hd=el('div','eh'),l=el('div','el'),r=el('div','erp');
+    var o=essOffers(e,P);if(!o.length)o=essOffers(e,P,true);
+    var row=el('div','er'),hd=el('div','eh'),l=el('div','el'),r=el('div','erp');
     var nm=el('div','nm'),ic=icon(e.n);if(ic)nm.appendChild(el('span','ic',ic));nm.appendChild(el('span',null,e.n));l.appendChild(nm);l.appendChild(el('div','pk',e.pk));hd.appendChild(l);
     var pan=null;
     if(!o.length){r.appendChild(el('div','pk','No price today'));hd.appendChild(r)}
     else{
       r.appendChild(el('div','epr',money(o[0].pr,o[0].u)));
+      if(o[0].bk){r.appendChild(el('div','bo','Bulk only'));r.appendChild(el('div','pk',o[0].req))}
       r.appendChild(el('div','pk',o[0].sup));if(o.length>1)r.appendChild(el('div','pk',o.length+' suppliers'));
       hd.appendChild(r);
       if(o.length>1){
@@ -427,8 +442,12 @@ function draw(){
   hint();
 }
 $('q').addEventListener('input',draw);
+var ZL=['A+','A++','A'],z=0;try{z=+localStorage.getItem('lbz')||0}catch(e){}
+function setZ(){document.body.classList.remove('z1','z2');if(z)document.body.classList.add('z'+z);$('ts').textContent=ZL[z];try{localStorage.setItem('lbz',z)}catch(e){}}
+$('ts').onclick=function(){z=(z+1)%3;setZ()};setZ();
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 $('dsel').addEventListener('change',function(){sel=$('dsel').value;render()});
-fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i);if(i.c==='Herbs'||i.c==='Mushrooms')i.c='Vegetables';i._bk=isBulk(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
+fetch('data.json?'+Date.now()).then(function(r){if(r.headers.get('X-LB-Offline'))$('offl').appendChild(el('span','off','No internet. Showing the prices saved on this phone.'));return r.json()}).then(function(j){D=j;D.days=D.days||{};Object.keys(D.days).forEach(function(d){sups(d).forEach(function(x){x.items.forEach(function(i){if(LP.fixItem)LP.fixItem(i);if(i.c==='Herbs'||i.c==='Mushrooms')i.c='Vegetables';i._bk=isBulk(i)})})});render()}).catch(function(){$('d2').textContent='Could not load. Please refresh.'});
 })();
 </script>
 </body></html>

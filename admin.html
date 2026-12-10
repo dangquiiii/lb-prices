@@ -58,6 +58,7 @@ summary{cursor:pointer;font-weight:600}
 <div class="msg" id="msg"></div></div>
 
 <h2>Days saved on the website</h2><div id="days">Loading…</div>
+<p style="font-size:14px;color:#5a6b5e">Every save also keeps a permanent copy in the <b>history</b> folder on GitHub (one file per month), so old prices are never lost. <button class="g" id="hb" type="button">Copy all days to history now</button></p>
 
 <script src="parser.js"></script>
 <script>
@@ -136,13 +137,12 @@ async function errText(r){
   if(r.status===409||r.status===422)return 'Someone saved at the same moment. Click Save again.';
   return 'GitHub error '+r.status+(m?': '+m:'');
 }
-async function loadData(){
-  var u=API+CFG.repo+'/contents/data.json?t='+Date.now();
+async function loadFile(path,quiet404){
+  var u=API+CFG.repo+'/contents/'+path+'?t='+Date.now();
   var r=await fetch(u,{headers:hdr(false),cache:'no-store'});
   if(r.status===404){
-    var chk=await fetch(API+CFG.repo,{headers:hdr(false),cache:'no-store'});
-    if(!chk.ok)throw new Error(await errText(chk));
-    return {data:{days:{}},sha:null};
+    if(!quiet404){var chk=await fetch(API+CFG.repo,{headers:hdr(false),cache:'no-store'});if(!chk.ok)throw new Error(await errText(chk))}
+    return {data:{days:{}},sha:null,isNew:true};
   }
   if(!r.ok)throw new Error(await errText(r));
   var j=await r.json(),txt;
@@ -151,16 +151,45 @@ async function loadData(){
   var d=JSON.parse(txt);d.days=d.days||{};
   return {data:d,sha:j.sha};
 }
+async function putFile(path,obj,sha,message){
+  var body={message:message,content:b64enc(JSON.stringify(obj))};if(sha)body.sha=sha;
+  var r=await fetch(API+CFG.repo+'/contents/'+path,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},hdr(false)),body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(await errText(r));
+}
+async function loadData(){
+  var c=await loadFile('data.json'),snap={};
+  Object.keys(c.data.days).forEach(function(k){snap[k]=JSON.stringify(c.data.days[k])});
+  Object.defineProperty(c.data,'_snap',{value:snap,enumerable:false});
+  return c;
+}
+/* Permanent history: one file per month in the history folder. Never trimmed. */
+async function writeHistory(d,all){
+  var snap=d._snap||{},touch={},ch={},rm={};
+  Object.keys(d.days).forEach(function(k){if(all||snap[k]!==JSON.stringify(d.days[k])){ch[k]=1;touch[k.slice(0,7)]=1}});
+  Object.keys(snap).forEach(function(k){if(!d.days[k]){rm[k]=1;touch[k.slice(0,7)]=1}});
+  var ms=Object.keys(touch).sort();
+  for(var a=0;a<ms.length;a++){
+    var m=ms[a],h=await loadFile('history/'+m+'.json',true);
+    Object.keys(d.days).forEach(function(k){if(k.slice(0,7)===m&&(ch[k]||h.isNew))h.data.days[k]=d.days[k]});
+    Object.keys(rm).forEach(function(k){if(k.slice(0,7)===m)delete h.data.days[k]});
+    await putFile('history/'+m+'.json',h.data,h.sha,'History '+m);
+  }
+  return ms.length;
+}
 async function saveData(d,sha,message){
   var keep=Object.keys(d.days).sort().reverse().slice(0,KEEP_DAYS),nd={days:{}};
   keep.forEach(function(k){nd.days[k]=d.days[k]});
-  var body={message:message,content:b64enc(JSON.stringify(nd))};if(sha)body.sha=sha;
-  var r=await fetch(API+CFG.repo+'/contents/data.json',{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},hdr(false)),body:JSON.stringify(body)});
-  if(!r.ok)throw new Error(await errText(r));
+  await putFile('data.json',nd,sha,message);
+  try{await writeHistory(d)}catch(e){setTimeout(function(){say('msg','Prices saved, but the history copy failed: '+e.message,'bad')},50)}
   return nd;
 }
 function siteUrl(){var p=CFG.repo.split('/');return 'https://'+p[0].toLowerCase()+'.github.io/'+p[1]+'/'}
 
+$('hb').onclick=async function(){
+  if(!CFG.repo||!CFG.token){$('setup').open=true;say('msg','Enter your settings first.','bad');return}
+  say('msg','Copying to history…');
+  try{var cur=await loadData();var n=await writeHistory(cur.data,true);say('msg','History updated ('+n+' month file'+(n===1?'':'s')+').','ok')}catch(e){say('msg',e.message,'bad')}
+};
 /* settings */
 $('ss').onclick=function(){
   var rp=$('repo').value.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\.git$/,'').replace(/\/$/,'');
