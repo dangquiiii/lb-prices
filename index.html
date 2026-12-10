@@ -134,6 +134,11 @@ input,select,button{border-width:1px;border-color:#c9d0c9}
 .d2{font-weight:800}
 .epr,.of .pr,.it .r{font-weight:700}
 .chip{font-size:16px}
+.sn{font-weight:700;color:var(--tx)}
+.pan{border:0;background:var(--soft);border-radius:12px;padding:12px 14px;margin:8px 0 4px}
+.pan .h{border-top:1px solid var(--line);padding:6px 0}
+.ph{color:var(--mu);font-size:var(--fs-s)}
+.pht{font-size:var(--fs-s);color:var(--mu);margin-bottom:4px}
 </style></head><body>
 <div id="root">
 <div class="hd">
@@ -248,8 +253,8 @@ function render(){
   if(sel){
     $('d2').textContent=fl(sel);
     var sent=sups(sel).map(function(x){return x.d}).filter(Boolean).sort(),t=[];
-    if(sent.length)t.push('Prices sent '+(sent[0]===sent[sent.length-1]?fm(sent[0]):fm(sent[0])+' to '+fm(sent[sent.length-1])));
-    if(day&&day.u)t.push('updated '+day.u);
+    if(sent.length)t.push('Sent '+(sent[0]===sent[sent.length-1]?fm(sent[0]):fm(sent[0])+' to '+fm(sent[sent.length-1])));
+    if(day&&day.u)t.push('Updated '+day.u);
     $('d3').textContent=t.join(' · ');
     $('oldtag').innerHTML='';
     if(sel!==ds[0])$('oldtag').appendChild(el('span','old','OLD PRICES'));
@@ -276,17 +281,20 @@ function trend(k){
 function fillPan(pan,k){
   pan.innerHTML='';
   var pts=trend(k);
-  if(pts.length<2){pan.textContent='Not enough days yet.';return}
+  if(pts.length<2){pan.appendChild(el('div','ph','Price history starts when there is more than one day of prices.'));return}
+  var last=pts[pts.length-1],same=pts.every(function(p){return Math.abs(p.v-last.v)<0.001});
+  if(same){pan.appendChild(el('div','ph','Same cheapest price ('+money(last.v)+') since '+fm(pts[0].d)+'.'));return}
   var mn=Math.min.apply(null,pts.map(function(p){return p.v})),mx=Math.max.apply(null,pts.map(function(p){return p.v})),r=(mx-mn)||1;
   var NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
   svg.setAttribute('viewBox','0 0 300 60');svg.setAttribute('class','g');svg.setAttribute('preserveAspectRatio','none');
   var pl=document.createElementNS(NS,'polyline');
   pl.setAttribute('points',pts.map(function(p,i){return (6+i*(288/(pts.length-1)))+','+(54-(p.v-mn)/r*48)}).join(' '));
-  pl.setAttribute('fill','none');pl.setAttribute('stroke','currentColor');pl.setAttribute('stroke-width','3');
-  svg.appendChild(pl);pan.appendChild(svg);
-  pan.appendChild(el('div','sp','Cheapest price each day'));
+  pl.setAttribute('fill','none');pl.setAttribute('stroke','currentColor');pl.setAttribute('stroke-width','3');pl.setAttribute('vector-effect','non-scaling-stroke');
+  svg.appendChild(pl);
+  pan.appendChild(el('div','pht','Cheapest price each day'));
+  pan.appendChild(svg);
   pts.slice().reverse().slice(0,10).forEach(function(p){
-    var h=el('div','h');h.appendChild(el('span',null,fm(p.d)));h.appendChild(el('span',null,money(p.v)+' · '+p.s));pan.appendChild(h);
+    var h=el('div','h');h.appendChild(el('span',null,fm(p.d)));var rr=el('span');rr.appendChild(el('b',null,money(p.v)));rr.appendChild(document.createTextNode(' · '+p.s));h.appendChild(rr);pan.appendChild(h);
   });
 }
 
@@ -367,14 +375,15 @@ function summary(){
       var r=el('div','it'),l=el('div','l'),rr=el('div','r');
       l.appendChild(el('div',null,name(b)));
       var lo=b.lo,nx=b.nx;
-      l.appendChild(el('div','sg',b.sup+(b.kg&&lo.k&&lo.k!==1&&lo.u!=='kg'?' · '+fnum(lo.k)+'kg':'')));
-      l.appendChild(el('div','sg','2nd cheapest: '+nx.sup+' '+money(nx.pr,nx.u)+(b.kg&&nx.k&&nx.k!==1&&nx.u!=='kg'?' for '+fnum(nx.k)+'kg':'')+(!b.kg&&!lo.u?' · pack size not given':'')));
+      var g1=el('div','sg');g1.appendChild(el('b','sn',b.sup));g1.appendChild(document.createTextNode(b.kg&&lo.k&&lo.k!==1&&lo.u!=='kg'?' · '+fnum(lo.k)+'kg':''));l.appendChild(g1);
+      var g2=el('div','sg');g2.appendChild(document.createTextNode('2nd cheapest: '));g2.appendChild(el('b','sn',nx.sup));
+      g2.appendChild(document.createTextNode(' '+money(nx.pr,nx.u)+(b.kg&&nx.k&&nx.k!==1&&nx.u!=='kg'?' for '+fnum(nx.k)+'kg':'')+(!b.kg&&!lo.u?' · pack size not given':'')));l.appendChild(g2);
       rr.appendChild(el('div','gd',money(lo.pr,lo.u)));
       if(b.kg&&lo.u!=='kg')rr.appendChild(el('div','sg',kgm(b.v)));
       r.appendChild(l);r.appendChild(rr);return r;
     });
   });
-  if(pv){
+  if(pv&&C.length){
     var dn=C.filter(function(x){return x.d<0}).sort(function(a,b){return a.pc-b.pc}),up=C.filter(function(x){return x.d>0}).sort(function(a,b){return b.pc-a.pc});
     block('Price changes since '+fm(pv)+' ('+C.length+')',false,function(d){
       function sec(t,arr,cls,sym){
@@ -456,7 +465,7 @@ function draw(){
     if(!n)return;
     var b=el('button','more','See '+n+' bulk offer'+(n===1?'':'s')+' for this search');b.onclick=function(){bulk=true;render()};L.appendChild(b);
   };
-  if(!rows.length){L.appendChild(el('div','empty',chg?'No price changes.':'Nothing found.'));hint();return}
+  if(!rows.length){L.appendChild(el('div','empty',chg?(pv?'No prices changed since '+fm(pv)+'.':'No earlier day to compare with yet.'):'Nothing found.'));hint();return}
   var last='',card=null,lp='';
   rows.forEach(function(r){
     if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
