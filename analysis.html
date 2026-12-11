@@ -82,6 +82,19 @@ function pct(x,d){if(x==null||!isFinite(x))return '–';var s=(x*100).toFixed(d=
 function mean(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
 function sd(a){if(a.length<2)return null;var m=mean(a);return Math.sqrt(a.reduce(function(s,x){return s+(x-m)*(x-m)},0)/(a.length-1))}
 function pn(i){return LP.canonProduct(i.p)}
+/* Same item regardless of growing region or quality wording: "Premium, VIC" = "Premium"; "Class 1 (Medium Quality)" = "Class 1" */
+var ORIGIN=/^(vic|victoria|victorian|sa|qld|queensland|nsw|tas|tasmania|nt|wa|mildura|shepparton|aus|australia|australian|local)$/i;
+function gspec(sp){
+  var t=String(sp||'').replace(/\([^)]*\)/g,' ').split(/\s*,\s*/).map(function(x){return x.trim()}).filter(Boolean);
+  var qi=t.map(function(x){return x.toLowerCase()}).indexOf('quality');
+  if(qi>-1){t.splice(qi,1);if(qi>0&&/^(medium|good|high|low|top|best|average|standard)$/i.test(t[qi-1]))t.splice(qi-1,1)}
+  t=t.filter(function(x){return !ORIGIN.test(x)});
+  var seen={};t=t.filter(function(x){var k=x.toLowerCase();if(seen[k])return false;seen[k]=1;return true});
+  return {lab:t.join(', '),key:t.map(function(x){return x.toLowerCase()}).sort().join(', ')}}
+/* items you have marked as the same (kept on this computer) */
+var MERGE={};try{MERGE=JSON.parse(localStorage.getItem('lbmerge')||'{}')}catch(e){}
+function canon(k){var n=0;while(MERGE[k]&&n++<20)k=MERGE[k];return k}
+function saveMerge(){try{localStorage.setItem('lbmerge',JSON.stringify(MERGE))}catch(e){}}
 function dayDiff(a,b){return Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5)}
 function addDays(d,n){var t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return t.toISOString().slice(0,10)}
 function mkey(d){return d.slice(0,7)}
@@ -105,16 +118,17 @@ getJSON('data.json').then(function(live){
 }).catch(function(e){$('cov').textContent='Could not load prices: '+e.message});
 
 function prep(){
-  DAYS=Object.keys(D.days).sort();
+  GROUPS={};DAYS=Object.keys(D.days).sort();
   DAYS.forEach(function(d){
     (D.days[d].suppliers||[]).forEach(function(s){(s.items||[]).forEach(function(i){
       if(LP.fixItem)LP.fixItem(i);
       if(i.c==='Herbs'||i.c==='Mushrooms')i.c='Vegetables';
       if(typeof i.pr!=='number'||BK.test(String(i.s||'')+' '+String(i.n||'')))return;
-      var pk=LP.perKg(i),kg=LP.packKg(i),gk,lab;
-      if(pk!=null){gk=(pn(i)+'|'+LP.specNoPack(i)).toLowerCase()+'|kg';lab=LP.specNoPack(i)}
-      else{gk=(pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()+'|u:'+(i.u||'');lab=LP.normSpec(i.s)}
-      var g=GROUPS[gk]||(GROUPS[gk]={k:gk,p:pn(i),s:lab,kg:pk!=null,u:i.u||'',c:i.c||'',by:{}});
+      var pk=LP.perKg(i),kg=LP.packKg(i),sp=gspec(pk!=null?LP.specNoPack(i):LP.normSpec(i.s));
+      var raw=(pn(i)+'|'+sp.key).toLowerCase()+(pk!=null?'|kg':'|u:'+(i.u||'')),gk=canon(raw),lab=sp.lab;
+      var g=GROUPS[gk];
+      if(!g)g=GROUPS[gk]={k:gk,p:pn(i),s:lab,kg:pk!=null,u:i.u||'',c:i.c||'',by:{},own:raw===gk};
+      else if(!g.own&&raw===gk){g.p=pn(i);g.s=lab;g.own=true}
       var day=g.by[d]||(g.by[d]=[]);
       var v=pk!=null?pk:i.pr;
       var ex=day.filter(function(x){return x.sup===s.name})[0];
@@ -129,6 +143,7 @@ function prep(){
   }).sort(function(a,b){return b.days.length-a.days.length||a.name.localeCompare(b.name)});
   var sups={};DAYS.forEach(function(d){(D.days[d].suppliers||[]).forEach(function(s){sups[s.name.toLowerCase()]=1})});
   $('cov').textContent=DAYS.length?(DAYS.length+' days of prices · '+fm(DAYS[0])+' to '+fm(DAYS[DAYS.length-1])+' · '+Object.keys(sups).length+' suppliers · '+GLIST.length+' items tracked'):'No prices saved yet.';
+  if(SELG)SELG=canon(SELG);if(SELG&&!GROUPS[SELG])SELG=null;
   if(!SELG&&GLIST.length){var e=GLIST.filter(function(g){return /broccoli/i.test(g.p)})[0];SELG=(e||GLIST[0]).k}
   tabs();show();
 }
@@ -234,9 +249,24 @@ function vItem(v){
   inp.onchange=function(){var m=GLIST.filter(function(x){return x.name===inp.value})[0];if(m){SELG=m.k;show()}};
   inp.onfocus=function(){inp.select()};
   r.appendChild(inp);c.appendChild(r);c.appendChild(dl);
-  c.appendChild(el('div','mu','Items are tracked by product, variety and size. Prices with a pack weight are compared per kg, so different box sizes line up.'));
+  c.appendChild(el('div','mu','Items are tracked by product, variety and size. Region (VIC, QLD…) and quality wording are ignored, and prices with a pack weight are compared per kg.'));
   v.appendChild(c);
   if(!g)return;
+  /* combine with another item */
+  var same=GLIST.filter(function(x){return x.k!==g.k&&x.kg===g.kg&&x.u===g.u&&x.p.split(' ')[0].toLowerCase()===g.p.split(' ')[0].toLowerCase()});
+  var mine=Object.keys(MERGE).filter(function(k){return canon(k)===g.k});
+  if(same.length||mine.length){
+    var mc=el('details','card');var sm=el('summary',null,'Same item under another name? Combine them');sm.style.cursor='pointer';sm.style.fontWeight='700';mc.appendChild(sm);
+    if(same.length){var r2=el('div','row');r2.style.marginTop='8px';var ms=el('select','grow');
+      same.forEach(function(x){var o=el('option',null,x.name+' · '+x.days.length+' days');o.value=x.k;ms.appendChild(o)});
+      var mb=el('button','pri','Combine into this item');
+      mb.onclick=function(){var from=ms.value;Object.keys(MERGE).forEach(function(k){if(MERGE[k]===from)MERGE[k]=g.k});MERGE[from]=g.k;saveMerge();prep()};
+      r2.appendChild(ms);r2.appendChild(mb);mc.appendChild(r2)}
+    if(mine.length){mc.appendChild(el('div','mu','Already combined into this item:'));mine.forEach(function(k){var r3=el('div','row');r3.appendChild(el('span','grow',k.split('|').slice(0,2).join(' · ').replace(/ · $/,'')));
+      var ub=el('button',null,'Undo');ub.onclick=function(){delete MERGE[k];saveMerge();prep()};r3.appendChild(ub);mc.appendChild(r3)})}
+    mc.appendChild(el('div','mu','Combined items are remembered on this computer only.'));
+    v.appendChild(mc);
+  }
   var L=lastDay(),ys=g.best.map(function(x){return x.v}),last=g.best[g.best.length-1];
   var w4=g.best.filter(function(x){return inWin(x.d,L,WIN)}).map(function(x){return x.v});
   var w1=nearestBefore(g,last.d,7);
