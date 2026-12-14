@@ -23,7 +23,7 @@ td input,td select{width:100%;padding:5px;font-size:14px}
 .msg{margin-top:10px;font-size:15px}.ok{color:#1f7a45;font-weight:600}.bad{color:#c0392b;font-weight:600}
 .box{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:12px;margin-top:10px}
 .sh{display:flex;gap:8px;align-items:center}.sh input{flex:1;font-weight:600}
-.ed{margin:0 0 14px}.etop{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.etop input{flex:1 1 200px}.etop select{flex:0 1 180px}
+.ed{margin:0 0 14px}.cps{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:10px 12px}.cph{font-weight:700;margin-bottom:6px}.cpl{display:inline-flex;align-items:center;gap:6px;margin:4px 16px 4px 0;font-size:15px;cursor:pointer}.cpl input{width:20px;height:20px;padding:0}.cpb{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cpn{font-size:13px;color:#5a6b5e;margin-top:8px}.etop{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.etop input{flex:1 1 200px}.etop select{flex:0 1 180px}
 .er3{border:1px solid #dfe4dc;border-radius:10px;padding:8px;margin:6px 0;background:#fff}.er3.del{opacity:.45;text-decoration:line-through}
 .erow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:4px 0}.ef{display:flex;flex-direction:column;flex:1 1 auto;font-size:12px;color:#5a6b5e;min-width:0}.ef input,.ef select{padding:7px 8px;font-size:15px;width:100%;box-sizing:border-box}.erow button{padding:8px 12px}
 .cp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 8px;font-size:14px}
@@ -266,7 +266,7 @@ $('rd').onclick=async function(){
 };
 
 /* days list */
-async function openEdit(d,host){
+async function openEdit(d,host,preSup){
   if(!CFG.repo||!CFG.token){$('setup').open=true;say('msg','Enter your settings first.','bad');return}
   host.textContent='Loading…';
   try{
@@ -315,16 +315,21 @@ async function openEdit(d,host){
       list.innerHTML='';
       fresh.forEach(function(i){list.appendChild(row(i,true))});
       var t=q.value.trim().toLowerCase(),sf=ss.value.toLowerCase();
-      if(!t&&!sf){if(!fresh.length)list.appendChild(document.createTextNode('Type a product name above, or choose a supplier.'));return}
+      if(!t&&!sf&&!only){if(!fresh.length)list.appendChild(document.createTextNode('Type a product name above, or choose a supplier.'));return}
       var n=0;
       day.suppliers.forEach(function(sp){sp.items.forEach(function(i){
         if(sf&&String(i._sup||'').toLowerCase()!==sf)return;
+        if(only&&!only[String(i._sup||'').toLowerCase()])return;
         if(t&&((i._sup||'')+' '+i.p+' '+(i.s||'')+' '+(i.n||'')).toLowerCase().indexOf(t)<0)return;
         n++;list.appendChild(row(i,false));
       })});
       if(!n)list.appendChild(document.createTextNode('Nothing found.'));
     }
     q.oninput=draw;ss.onchange=draw;
+    var only=null;
+    if(Array.isArray(preSup)&&preSup.length>1){only={};preSup.forEach(function(x){only[x.toLowerCase()]=1})}
+    else if(preSup){var ps=String(Array.isArray(preSup)?preSup[0]:preSup).toLowerCase();var _o=[].filter.call(ss.options,function(o){return o.value.toLowerCase()===ps})[0];if(_o)ss.value=_o.value}
+    q.oninput=function(){only=null;draw()};ss.onchange=function(){only=null;draw()};
     ab.onclick=function(){fresh.unshift({c:'Vegetables',p:'',s:'',pr:'',u:'',n:'',_sup:ss.value||''});draw()};
     draw();
     sv.onclick=async function(){
@@ -359,24 +364,45 @@ async function openEdit(d,host){
   }catch(e){host.textContent=e.message}
 }
 function nextDay(d){var t=new Date(d+'T12:00:00');t.setDate(t.getDate()+1);return t.toISOString().slice(0,10)}
-async function copyDay(from,to){
+async function copyDay(from,to,pick){
   if(!to||to===from){say('msg','Pick a different date to copy to.','bad');return}
   if(!CFG.repo||!CFG.token){$('setup').open=true;say('msg','Enter your settings first.','bad');return}
+  if(!pick||!pick.length){say('msg','Tick at least one supplier to copy.','bad');return}
   say('msg','Copying…');
   try{
     var cur=await loadData(),src=cur.data.days[from];
     if(!src){say('msg','That day was not found.','bad');return}
-    var tgt=cur.data.days[to]||(cur.data.days[to]={suppliers:[]}),have={},n=0,k=0;
-    tgt.suppliers.forEach(function(s){have[s.name.toLowerCase()]=1});
-    src.suppliers.forEach(function(s){
-      if(have[s.name.toLowerCase()]){k++;return}
-      tgt.suppliers.push(JSON.parse(JSON.stringify(s)));n++;
-    });
+    var tgt=cur.data.days[to]||(cur.data.days[to]={suppliers:[]}),want={},n=0,rep=0;
+    pick.forEach(function(p){want[p.toLowerCase()]=1});
+    tgt.suppliers=tgt.suppliers.filter(function(s){if(want[s.name.toLowerCase()]){rep++;return false}return true});
+    src.suppliers.forEach(function(s){if(want[s.name.toLowerCase()]){tgt.suppliers.push(JSON.parse(JSON.stringify(s)));n++}});
     tgt.u=new Date().toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
-    await saveData(cur.data,cur.sha,'Copy prices '+from+' to '+to);
-    say('msg','Copied '+n+' supplier'+(n===1?'':'s')+' from '+from+' to '+to+'.'+(k?' '+k+' supplier'+(k===1?' was':'s were')+' already there and not changed.':'')+' The website updates in 1 to 2 minutes.','ok');
-    showDays();
+    await saveData(cur.data,cur.sha,'Copy '+pick.join(', ')+' from '+from+' to '+to);
+    say('msg','Copied '+pick.join(', ')+' to '+to+(rep?' (replaced what was there)':'')+'. Change any prices below, then click Save changes. The website updates in 1 to 2 minutes.','ok');
+    await showDays();
+    var h=document.querySelector('.ed[data-day="'+to+'"]');
+    if(h){openEdit(to,h,pick);h.scrollIntoView({behavior:'smooth',block:'start'})}
   }catch(e){say('msg',e.message,'bad')}
+}
+function copyPicker(d,day,di,host){
+  host.innerHTML='';host.className='ed cps';
+  var to=di.value,tgtNames={};
+  var t=document.createElement('div');t.className='cph';t.textContent='Tick the suppliers to copy to '+(to||'the new day')+':';host.appendChild(t);
+  var boxes=[];
+  day.suppliers.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).forEach(function(s){
+    var l=document.createElement('label');l.className='cpl';
+    var c=document.createElement('input');c.type='checkbox';c.value=s.name;boxes.push(c);
+    var tx=document.createElement('span');tx.textContent=s.name+' ('+s.items.length+')';
+    l.appendChild(c);l.appendChild(tx);host.appendChild(l);
+  });
+  var bar=document.createElement('div');bar.className='cpb';
+  var all=document.createElement('button');all.className='g';all.textContent='Tick all';
+  all.onclick=function(){var on=boxes.some(function(b){return !b.checked});boxes.forEach(function(b){b.checked=on});all.textContent=on?'Untick all':'Tick all'};
+  var go=document.createElement('button');go.textContent='Copy ticked suppliers';
+  go.onclick=function(){copyDay(d,di.value,boxes.filter(function(b){return b.checked}).map(function(b){return b.value}))};
+  var cx=document.createElement('button');cx.className='g';cx.textContent='Cancel';cx.onclick=function(){host.innerHTML='';host.className='ed'};
+  bar.appendChild(go);bar.appendChild(all);bar.appendChild(cx);host.appendChild(bar);
+  var nt=document.createElement('div');nt.className='cpn';nt.textContent='If a ticked supplier already has prices on '+(to||'that day')+', they are replaced by the copy. Other suppliers on that day are not touched.';host.appendChild(nt);
 }
 async function showDays(){
   var box=$('days');
@@ -396,12 +422,12 @@ async function showDays(){
       var cp=document.createElement('div');cp.className='cp';
       var lb=document.createElement('span');lb.textContent='Same prices for another day:';
       var di=document.createElement('input');di.type='date';di.value=nextDay(d);di.style.width='auto';
-      var cb=document.createElement('button');cb.className='g';cb.textContent='Copy';
-      cb.onclick=function(){copyDay(d,di.value)};
+      var host=document.createElement('div');host.className='ed';host.dataset.day=d;
+      var cb=document.createElement('button');cb.className='g';cb.textContent='Copy…';
+      cb.onclick=function(){if(host.classList.contains('cps')){host.innerHTML='';host.className='ed';return}copyPicker(d,cur.data.days[d],di,host)};
       cp.appendChild(lb);cp.appendChild(di);cp.appendChild(cb);
       var eb=document.createElement('button');eb.className='g';eb.textContent='Edit prices';
-      var host=document.createElement('div');host.className='ed';
-      eb.onclick=function(){if(host.innerHTML){host.innerHTML='';return}openEdit(d,host)};
+      eb.onclick=function(){if(host.innerHTML&&!host.classList.contains('cps')){host.innerHTML='';return}host.className='ed';openEdit(d,host)};
       cp.appendChild(eb);box.appendChild(cp);box.appendChild(host);
     });
     var a=document.createElement('p');a.innerHTML='Your website: <a target="_blank" rel="noopener"></a>';
