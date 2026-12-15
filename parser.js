@@ -28,7 +28,48 @@ var SPEC=/^(class\s*\d|(?:xxl|xl|xs|jumbo|large|medium|small)-(?:xxl|xl|xs|jumbo
 var PRODALIAS={'plain cabbage':'Cabbage','green cabbage':'Cabbage','lettuce':'Iceberg Lettuce','bittermelon':'Bitter Melon','bitter melon indian':'Bitter Melon Indian','bittermelon indian':'Bitter Melon Indian','indian bitter melon':'Bitter Melon Indian','bittermelon baby':'Bitter Melon Baby','baby bitter melon':'Bitter Melon Baby','yam purple':'Purple Yam','broccolini':'Baby Broccoli'};
 /* Some names are really a type of another product (Nashi is a pear). Move them under that product and keep the type in the size text. */
 var PRODFIX={'nashi':['Pears','Nashi'],'nashi pear':['Pears','Nashi'],'nashi pears':['Pears','Nashi'],'bananas ducasse':['Bananas','Ducasse'],'dragonfruit red':['Dragonfruit','Red'],'dragonfruit white':['Dragonfruit','White'],'dragon fruit red':['Dragonfruit','Red'],'dragon fruit white':['Dragonfruit','White'],'banana ducasse':['Bananas','Ducasse'],'bananas ducasse bell':['Bananas','Ducasse, Bell'],'ducasse':['Bananas','Ducasse'],'ducasse bell':['Bananas','Ducasse, Bell'],'ksv':['Mango','KSV'],'ndm':['Mango','NDM']};
+/* Names typed by hand (Edit prices, Add a line) may be in any word order, e.g. "Cucumber Continental".
+   Run them through the same reader as pasted lists so they match. */
+var RN={},inRN=false;
+function renorm(i){
+  if(inRN)return;
+  var p=String(i.p||'').trim();if(!p)return;
+  var k=p+'|'+(i.s||'');
+  if(!(k in RN)){
+    var r=null;
+    try{var line=(p+' '+String(i.s||'').replace(/,/g,' ')).replace(/[—$]/g,' ').replace(/\s+/g,' ').trim()+' — $1';
+      inRN=true;var out=parseList('X:\n'+line);r=out[0]&&out[0].items[0]||null}catch(e){r=null}finally{inRN=false}
+    if(r&&/^lettuce iceberg$/i.test(r.p))r.p='Iceberg Lettuce';
+    var m=r&&/^(bananas?|mangos?|mangoes)\s+(.+)$/i.exec(r.p);
+    if(m){r.s=[m[2]].concat(String(r.s||'').split(/\s*,\s*/).filter(Boolean)).join(', ');r.p=/^banana/i.test(m[1])?'Bananas':'Mango'}
+    RN[k]=r&&r.p&&r.p.toLowerCase()!==p.toLowerCase()?{p:r.p,s:r.s||''}:null;
+  }
+  if(RN[k]){i.p=RN[k].p;i.s=RN[k].s}
+}
+/* Show details in a fixed order: type, size, grade, region, pack (kg / count) */
+var ORG=/^(vic|victoria|sa|qld|nsw|tas|nt|wa|mildura|shepparton|aus|australian|local|imported|vn|thai)$/i;
+var SZ={'small':1,'smalls':1,'small/medium':1.5,'medium':2,'mediums':2,'medium/large':2.5,'large':3,'large/xl':3.5,'xl':4,'xxl':5,'xxxl':6,'jumbo':7,'all sizes':8};
+var GRADE=/^(premium|class \d|1st grade|2nd grade|seconds|2nds|standard|choice|select|ripe|green|semi ripe)$/i;
+function tokKind(t){
+  var x=t.toLowerCase();
+  if(/^\d+(\.\d+)?\s*(kg|g)$/.test(x)||/^\d+\s*x\s*\d/.test(x)||/^\d+\s*(pcs|pieces|punnets?|bunch(es)?|bags?|pots?|packs?|trays?|ctns?|cartons?|bins?|heads?)$/.test(x)||/^(pallet|carton|bin|bag|bags|tray|box|loose|pre-pack|prepack)(\b|$)/.test(x))return 4;
+  if(SZ[x]!=null||/^size\s*\d+/.test(x))return 1;
+  if(GRADE.test(x))return 2;
+  if(ORG.test(x))return 3;
+  return 0;
+}
+function sizeRank(t){var x=t.toLowerCase();if(SZ[x]!=null)return SZ[x];var m=/^size\s*(\d+)/.exec(x);return m?10+(+m[1]):99}
+function prettySpec(s){
+  var t=String(s||'').split(/\s*,\s*/).filter(Boolean);
+  return t.map(function(x,i){return {x:x,k:tokKind(x),i:i}}).sort(function(a,b){return a.k-b.k||(a.k===1?sizeRank(a.x)-sizeRank(b.x):a.i-b.i)}).map(function(o){return o.x}).join(', ');
+}
+function specSortKey(s){
+  var t=String(s||'').split(/\s*,\s*/).filter(Boolean),ty=[],sz=99,rest=[],kg='';
+  t.forEach(function(x){var k=tokKind(x);if(k===0)ty.push(x.toLowerCase());else if(k===1)sz=Math.min(sz,sizeRank(x));else if(k===4){var m=/^(\d+(\.\d+)?)\s*kg$/i.exec(x);kg=m?('000000'+Math.round(+m[1]*100)).slice(-7):x.toLowerCase()}else rest.push(x.toLowerCase())});
+  return ty.join(' ')+'|'+('000'+Math.round(sz*10)).slice(-4)+'|'+rest.join(' ')+'|'+kg;
+}
 function fixItem(i){
+  renorm(i);
   if(i.s&&/kensington,\s*pride/i.test(i.s))i.s=String(i.s).replace(/kensington,\s*pride/ig,'Kensington Pride');
   if(String(i.p||'').toLowerCase()==='onions'&&/(^|, )spring(,|$)/i.test(i.s||'')){i.p='Spring Onion';i.s=String(i.s).split(/\s*,\s*/).filter(function(x){return x.toLowerCase()!=='spring'}).join(', ')}
   var f=PRODFIX[String(i.p||'').trim().toLowerCase()];
@@ -195,6 +236,6 @@ function parseList(text){
   });
   return sups.filter(function(s){return s.items.length});
 }
-root.LBParser={parseList:parseList,canonProduct:canonProduct,fixItem:fixItem,normSpec:normSpec,packKg:packKg,perKg:perKg,specNoPack:specNoPack};
+root.LBParser={parseList:parseList,canonProduct:canonProduct,fixItem:fixItem,prettySpec:prettySpec,specSortKey:specSortKey,normSpec:normSpec,packKg:packKg,perKg:perKg,specNoPack:specNoPack};
 if(typeof module!=='undefined')module.exports=root.LBParser;
 })(typeof window!=='undefined'?window:globalThis);

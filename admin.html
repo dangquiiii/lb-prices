@@ -347,6 +347,7 @@ async function openEdit(d,host,preSup){
           var i=all[a].i,nm=String(i._sup||'').trim(),p=String(i.p||'').trim();
           if(!nm||!p||typeof i.pr!=='number'||isNaN(i.pr)){say('msg','Every line needs a supplier, a product and a price. Check the lines you added or changed.','bad');return}
           i.p=p;i.s=String(i.s||'').trim();
+          if(LP&&LP.fixItem)LP.fixItem(i);
           if(String(i.u||'').trim())i.u=String(i.u).trim();else delete i.u;
           if(String(i.n||'').trim())i.n=String(i.n).trim();else delete i.n;
           delete i._sup;delete i._del;

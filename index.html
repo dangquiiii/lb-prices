@@ -168,7 +168,8 @@ function sups(d){return (D.days[d]&&D.days[d].suppliers)||[]}
 var BK=/\bmin\.?\s*\d|\bminimum\b|\b\d+\s*\+|\bor more\b|\bbulk\b|\bpallets?\b|\bbuy\s*\d+/i;
 function isBulk(i){return BK.test(String(i.s||'')+' '+String(i.n||''))}
 function bulkReq(i){var nt=i.n&&BK.test(i.n)?String(i.n).replace(/^bulk:\s*/i,'').replace(/^bulk buy,?\s*/i,''):'';if(nt)return nt.charAt(0).toUpperCase()+nt.slice(1);var t=[];String(i.s||'').split(/\s*,\s*/).forEach(function(x){if(BK.test(x))t.push(x)});if(i.n&&BK.test(i.n))t.push(String(i.n).replace(/^bulk:\s*/i,''));return t.join(' · ')||'Bulk offer'}
-function bulkBase(i){return String(LP.normSpec(i.s)||'').split(/\s*,\s*/).filter(function(x){return x&&!BK.test(x)}).join(', ')}
+function ps(x){return LP.prettySpec?LP.prettySpec(x):x}
+function bulkBase(i){return ps(String(LP.normSpec(i.s)||'').split(/\s*,\s*/).filter(function(x){return x&&!BK.test(x)}).join(', '))}
 function pn(i){return LP.canonProduct(i.p)}
 function key(i){return (pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()}
 function cmpKey(i){return (pn(i)+'|'+LP.specNoPack(i)).toLowerCase()}
@@ -215,7 +216,7 @@ var ESS=[
 ];
 function tidy(e,lab){
   var en=e.n.toLowerCase();
-  return String(lab||'').split(/\s*,\s*/).filter(function(t){var x=t.toLowerCase();return x&&en.indexOf(x)<0&&!/^(bags?|box|boxes|carton|tray|bin)$/.test(x)&&!BK.test(x)}).join(', ');
+  return ps(String(lab||'').split(/\s*,\s*/).filter(function(t){var x=t.toLowerCase();return x&&en.indexOf(x)<0&&!/^(bags?|box|boxes|carton|tray|bin)$/.test(x)&&!/^\d+(\.\d+)?\s*(kg|pcs|pieces)$/.test(x)&&!BK.test(x)}).join(', '));
 }
 function essOffers(e,P,wantBulk){
   var out=[];
@@ -353,7 +354,7 @@ function summary(){
     B.push({p:x.p,s:x.s,kg:x.b==='kg',v:lo.v,lo:lo,sup:tied.map(function(o){return o.sup}).join(' / '),nx:nx,save:nx.v-lo.v,pc:(nx.v-lo.v)/nx.v,n:arr.length});
   });
   B.sort(function(a,b){return b.pc-a.pc||b.save-a.save});
-  function name(x){return withIcon(x.p)+(x.s?' · '+x.s:'')}
+  function name(x){return withIcon(x.p)+(x.s?' · '+ps(x.s):'')}
   function vtxt(b,v){return b.kg?kgm(v):money(v,b.lo.u)}
   function block(title,open,build){
     var d=document.createElement('details');d.className='bx';if(open)d.open=true;
@@ -456,7 +457,7 @@ function draw(){
     if(chg&&!r.ch)return false;
     return !q||q.split(/\s+/).every(function(w){return (r.p+' '+r.s+' '+r.c+' '+r.o.map(function(o){return o.sup}).join(' ')).toLowerCase().indexOf(w)>-1});
   });
-  rows.sort(function(a,b){return a.c.localeCompare(b.c)||a.p.localeCompare(b.p)||a.s.localeCompare(b.s)});
+  rows.sort(function(a,b){var ka=LP.specSortKey?LP.specSortKey(a.s):a.s,kb=LP.specSortKey?LP.specSortKey(b.s):b.s;return a.c.localeCompare(b.c)||a.p.localeCompare(b.p)||(ka<kb?-1:ka>kb?1:0)});
   var L=$('list');L.innerHTML='';
   if(bulk){drawBulk(L,q);return}
   var hint=function(){
@@ -471,7 +472,7 @@ function draw(){
     if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
     if(r.p!==lp){card=el('div','card');card.appendChild(el('div','nm',withIcon(r.p,r.c)));L.appendChild(card);lp=r.p}
     var one=r.o.length===1,line=el('div','line'+(one?' one':''));
-    if(!one)line.appendChild(el('div','sp',r.s||'Standard'));
+    if(!one)line.appendChild(el('div','sp',ps(r.s)||'Standard'));
     var mins={},cnt={},nb=0;
     r.o.forEach(function(o){
       if(typeof o.pr!=='number')return;
@@ -483,7 +484,7 @@ function draw(){
     r.o.slice().sort(function(a,b){return (a.pr==null)-(b.pr==null)||((a.pk!=null&&b.pk!=null)?a.pk-b.pk:a.pr-b.pr)}).forEach(function(o){
       var ok=typeof o.pr==='number',best=ok&&cnt[o.b]>1&&o.bv===mins[o.b];
       var row=el('div','of'+(!ok?' na':(best?' best':''))),sd=el('div','s'),pr=el('div','pr');
-      if(one){sd.appendChild(el('span','sp2',r.s||'Standard'));sd.appendChild(el('span','pk2',o.sup+(o.n?' · '+o.n:'')))}
+      if(one){sd.appendChild(el('span','sp2',ps(r.s)||'Standard'));sd.appendChild(el('span','pk2',o.sup+(o.n?' · '+o.n:'')))}
       else{sd.appendChild(document.createTextNode(o.sup));
       if(best)sd.appendChild(el('span','tag','CHEAPEST'));
       if(o.n)sd.appendChild(el('span','pk2',o.n))}
