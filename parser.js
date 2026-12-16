@@ -31,18 +31,35 @@ var PRODFIX={'nashi':['Pears','Nashi'],'nashi pear':['Pears','Nashi'],'nashi pea
 /* Names typed by hand (Edit prices, Add a line) may be in any word order, e.g. "Cucumber Continental".
    Run them through the same reader as pasted lists so they match. */
 var RN={},inRN=false;
+var BASEP={};['Bananas','Dragonfruit','Mango','Apples','Pears','Oranges','Mandarins','Lemons','Limes','Avocados','Grapes','Plums','Peaches','Nectarines','Capsicum','Chilli','Pumpkin','Carrots','Cabbage','Tomatoes','Cucumbers','Eggplant','Zucchini','Corn','Garlic','Ginger','Mushrooms','Coconut','Watermelon','Kiwifruit','Papaya','Pineapple'].forEach(function(x){BASEP[x.toLowerCase()]=1});
 function renorm(i){
   if(inRN)return;
-  var p=String(i.p||'').trim();if(!p)return;
+  var p=String(i.p||'').trim();if(!p||!/\s/.test(p))return; /* one-word names are already fine */
   var k=p+'|'+(i.s||'');
   if(!(k in RN)){
     var r=null;
     try{var line=(p+' '+String(i.s||'').replace(/,/g,' ')).replace(/[—$]/g,' ').replace(/\s+/g,' ').trim()+' — $1';
       inRN=true;var out=parseList('X:\n'+line);r=out[0]&&out[0].items[0]||null}catch(e){r=null}finally{inRN=false}
     if(r&&/^lettuce iceberg$/i.test(r.p))r.p='Iceberg Lettuce';
+    /* "Ducasse Bananas", "Red Dragonfruit", "Plums Hog": a base product plus a type -> base product, type in Size / spec */
+    if(r&&r.p&&/\s/.test(r.p)){
+      var ws=r.p.trim().split(/\s+/),stem=function(x){return String(x).toLowerCase().replace(/(oes|es|s)$/,'')};
+      var baseOf=function(w){var b=null;inRN=true;try{var o2=parseList('X:\n'+w+' — $1');b=o2[0]&&o2[0].items[0]&&o2[0].items[0].p}catch(e){}finally{inRN=false}return b&&BASEP[b.toLowerCase()]?b:null};
+      var bp=baseOf(ws[ws.length-1]),pre,post=[];
+      if(bp){pre=ws.slice(0,-1);if(stem(ws[ws.length-1])!==stem(bp))post=[ws[ws.length-1]]}
+      else{bp=baseOf(ws[0]);if(bp){pre=ws.slice(1);if(stem(ws[0])!==stem(bp))pre.unshift(ws[0])}}
+      if(bp){
+        var kind=pre.filter(function(w){return stem(w)!==stem(bp)}).join(' ');
+        var tt=[];if(kind)tt.push(kind);post.forEach(function(w){tt.push(w)});
+        String(r.s||'').split(/\s*,\s*/).filter(Boolean).forEach(function(x){if(tt.map(stem).indexOf(stem(x))<0)tt.push(x)});
+        r.p=bp;r.s=tt.join(', ');
+      }
+    }
     var m=r&&/^(bananas?|mangos?|mangoes)\s+(.+)$/i.exec(r.p);
     if(m){r.s=[m[2]].concat(String(r.s||'').split(/\s*,\s*/).filter(Boolean)).join(', ');r.p=/^banana/i.test(m[1])?'Bananas':'Mango'}
-    RN[k]=r&&r.p&&r.p.toLowerCase()!==p.toLowerCase()?{p:r.p,s:r.s||''}:null;
+    var wc=function(x){return String(x).trim().split(/\s+/).length};
+    /* only accept a result that is the same length or shorter, never a longer or odd name */
+    RN[k]=r&&r.p&&r.p.toLowerCase()!==p.toLowerCase()&&wc(r.p)<=wc(p)?{p:r.p,s:r.s||''}:null;
   }
   if(RN[k]){i.p=RN[k].p;i.s=RN[k].s}
 }
@@ -68,8 +85,16 @@ function specSortKey(s){
   t.forEach(function(x){var k=tokKind(x);if(k===0)ty.push(x.toLowerCase());else if(k===1)sz=Math.min(sz,sizeRank(x));else if(k===4){var m=/^(\d+(\.\d+)?)\s*kg$/i.exec(x);kg=m?('000000'+Math.round(+m[1]*100)).slice(-7):x.toLowerCase()}else rest.push(x.toLowerCase())});
   return ty.join(' ')+'|'+('000'+Math.round(sz*10)).slice(-4)+'|'+rest.join(' ')+'|'+kg;
 }
+/* Product families: the type goes in Size / spec so they share one card, e.g. Red Cabbage = Cabbage, Red */
+var FAMILY={'red cabbage':['Cabbage','Red'],'cabbage red':['Cabbage','Red'],'savoy cabbage':['Cabbage','Savoy'],'cabbage savoy':['Cabbage','Savoy'],'cabbage savoy cabbage':['Cabbage','Savoy'],'green cabbage':['Cabbage','Green'],'white cabbage':['Cabbage','Green'],'cabbage green':['Cabbage','Green']};
+function family(i){
+  var f=FAMILY[String(i.p||'').trim().toLowerCase()];if(!f)return;
+  var t=String(i.s||'').split(/\s*,\s*/).filter(Boolean).filter(function(x){return x.toLowerCase()!==f[1].toLowerCase()&&x.toLowerCase()!=='cabbage'});
+  i.p=f[0];i.s=[f[1]].concat(t).join(', ');
+}
 function fixItem(i){
   renorm(i);
+  family(i);
   if(i.s&&/kensington,\s*pride/i.test(i.s))i.s=String(i.s).replace(/kensington,\s*pride/ig,'Kensington Pride');
   if(String(i.p||'').toLowerCase()==='onions'&&/(^|, )spring(,|$)/i.test(i.s||'')){i.p='Spring Onion';i.s=String(i.s).split(/\s*,\s*/).filter(function(x){return x.toLowerCase()!=='spring'}).join(', ')}
   var f=PRODFIX[String(i.p||'').trim().toLowerCase()];
