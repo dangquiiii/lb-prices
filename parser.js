@@ -31,7 +31,7 @@ var PRODFIX={'nashi':['Pears','Nashi'],'nashi pear':['Pears','Nashi'],'nashi pea
 /* Names typed by hand (Edit prices, Add a line) may be in any word order, e.g. "Cucumber Continental".
    Run them through the same reader as pasted lists so they match. */
 var RN={},inRN=false;
-var BASEP={};['Bananas','Dragonfruit','Mango','Apples','Pears','Oranges','Mandarins','Lemons','Limes','Avocados','Grapes','Plums','Peaches','Nectarines','Capsicum','Chilli','Pumpkin','Carrots','Cabbage','Tomatoes','Cucumbers','Eggplant','Zucchini','Corn','Garlic','Ginger','Mushrooms','Coconut','Watermelon','Kiwifruit','Papaya','Pineapple'].forEach(function(x){BASEP[x.toLowerCase()]=1});
+var BASEP={},BASEN={};['Bananas','Dragonfruit','Mango','Apples','Pears','Oranges','Mandarins','Lemons','Limes','Avocados','Grapes','Plums','Peaches','Nectarines','Capsicum','Chilli','Pumpkin','Carrots','Cabbage','Tomatoes','Cucumbers','Eggplant','Zucchini','Corn','Garlic','Ginger','Mushrooms','Coconut','Watermelon','Kiwifruit','Papaya','Pineapple'].concat(['Dates','Radish','Taro','Lettuce','Spinach','Melon','Yam']).forEach(function(x){BASEP[x.toLowerCase()]=1;BASEN[x.toLowerCase()]=x});
 function renorm(i){
   if(inRN)return;
   var p=String(i.p||'').trim();if(!p||!/\s/.test(p))return; /* one-word names are already fine */
@@ -42,9 +42,9 @@ function renorm(i){
       inRN=true;var out=parseList('X:\n'+line);r=out[0]&&out[0].items[0]||null}catch(e){r=null}finally{inRN=false}
     if(r&&/^lettuce iceberg$/i.test(r.p))r.p='Iceberg Lettuce';
     /* "Ducasse Bananas", "Red Dragonfruit", "Plums Hog": a base product plus a type -> base product, type in Size / spec */
-    if(r&&r.p&&/\s/.test(r.p)){
+    if(r&&r.p&&/\s/.test(r.p)&&!knownPrefix(r.p)){
       var ws=r.p.trim().split(/\s+/),stem=function(x){return String(x).toLowerCase().replace(/(oes|es|s)$/,'')};
-      var baseOf=function(w){var b=null;inRN=true;try{var o2=parseList('X:\n'+w+' — $1');b=o2[0]&&o2[0].items[0]&&o2[0].items[0].p}catch(e){}finally{inRN=false}return b&&BASEP[b.toLowerCase()]?b:null};
+      var baseOf=function(w){var b=null;inRN=true;try{var o2=parseList('X:\n'+w+' — $1');b=o2[0]&&o2[0].items[0]&&o2[0].items[0].p}catch(e){}finally{inRN=false}if(!b)return null;if(BASEP[b.toLowerCase()])return b;var st=stem(b);for(var q in BASEP){if(stem(q)===st)return BASEN[q]}return null};
       var bp=baseOf(ws[ws.length-1]),pre,post=[];
       if(bp){pre=ws.slice(0,-1);if(stem(ws[ws.length-1])!==stem(bp))post=[ws[ws.length-1]]}
       else{bp=baseOf(ws[0]);if(bp){pre=ws.slice(1);if(stem(ws[0])!==stem(bp))pre.unshift(ws[0])}}
@@ -63,27 +63,31 @@ function renorm(i){
   }
   if(RN[k]){i.p=RN[k].p;i.s=RN[k].s}
 }
-/* Show details in a fixed order: type, size, grade, region, pack (kg / count) */
-var ORG=/^(vic|victoria|sa|qld|nsw|tas|nt|wa|mildura|shepparton|aus|australian|local|imported|vn|thai)$/i;
-var SZ={'small':1,'smalls':1,'small/medium':1.5,'medium':2,'mediums':2,'medium/large':2.5,'large':3,'large/xl':3.5,'xl':4,'xxl':5,'xxxl':6,'jumbo':7,'all sizes':8};
-var GRADE=/^(premium|class \d|1st grade|2nd grade|seconds|2nds|standard|choice|select|ripe|green|semi ripe)$/i;
-function tokKind(t){
+/* Show details in a fixed order: variety (incl. grade, region), then size, then kg / count / pack */
+var ORG=/^(vic|victoria|sa|qld|nsw|tas|nt|wa|mildura|shepparton|aus|australian|local|imported|vn|thai|chinese|peru|mexican|turkish)$/i;
+var SZ={'xs':0.5,'s':1,'small':1,'smalls':1,'sml':1,'small/medium':1.5,'small-medium':1.5,'sml/med':1.5,'m':2,'med':2,'medium':2,'mediums':2,'medium/large':2.5,'medium-large':2.5,'l':3,'lge':3,'large':3,'larges':3,'large/xl':3.5,'large-xl':3.5,'xl':4,'x/large':4,'extra large':4,'xxl':5,'xxxl':6,'jumbo':7,'all sizes':8};
+var SZNAME={'s':'Small','sml':'Small','smalls':'Small','m':'Medium','med':'Medium','mediums':'Medium','l':'Large','lge':'Large','larges':'Large','x/large':'XL','extra large':'XL'};
+var GRADE=/^(premium|class \d|1st grade|2nd grade|seconds|2nds|standard|choice|select|comp|comps|catering)$/i;
+var RIPE=/^(green|ripe|semi ripe|semi-ripe|half ripe|ready to eat)$/i,RIPEP=/mango|banana|avocado|papaya|paw ?paw|pear|tomato|plantain/i;
+/* 0 variety, 1 grade, 2 region, 3 size, 4 pack word, 5 weight / count */
+function tokKind(t,p){
   var x=t.toLowerCase();
-  if(/^\d+(\.\d+)?\s*(kg|g)$/.test(x)||/^\d+\s*x\s*\d/.test(x)||/^\d+\s*(pcs|pieces|punnets?|bunch(es)?|bags?|pots?|packs?|trays?|ctns?|cartons?|bins?|heads?)$/.test(x)||/^(pallet|carton|bin|bag|bags|tray|box|loose|pre-pack|prepack)(\b|$)/.test(x))return 4;
-  if(SZ[x]!=null||/^size\s*\d+/.test(x))return 1;
-  if(GRADE.test(x))return 2;
-  if(ORG.test(x))return 3;
+  if(/^\d+(\.\d+)?\s*(kg|g)$/.test(x)||/^\d+\s*x\s*\d/.test(x)||/^\d+\s*(pcs|pieces|punnets?|bunch(es)?|bags?|pots?|packs?|pack|trays?|ctns?|cartons?|bins?|heads?|each)$/.test(x)||/^(pallet|bin|bag|bags)\s+\d/.test(x))return 5;
+  if(/^(pallet|carton|bin|bag|bags|tray|box|twin pack|loose|pre-pack|prepack|punnets|bunch)$/.test(x))return 4;
+  if(SZ[x]!=null||/^size\s*\d+/.test(x))return 3;
+  if(GRADE.test(x)||(p&&RIPEP.test(p)&&RIPE.test(x)))return 1;
+  if(ORG.test(x))return 2;
   return 0;
 }
 function sizeRank(t){var x=t.toLowerCase();if(SZ[x]!=null)return SZ[x];var m=/^size\s*(\d+)/.exec(x);return m?10+(+m[1]):99}
-function prettySpec(s){
+function prettySpec(s,p){
   var t=String(s||'').split(/\s*,\s*/).filter(Boolean);
-  return t.map(function(x,i){return {x:x,k:tokKind(x),i:i}}).sort(function(a,b){return a.k-b.k||(a.k===1?sizeRank(a.x)-sizeRank(b.x):a.i-b.i)}).map(function(o){return o.x}).join(', ');
+  return t.map(function(x,i){return {x:SZNAME[x.toLowerCase()]||x,k:tokKind(x,p),i:i}}).sort(function(a,b){return a.k-b.k||(a.k===3?sizeRank(a.x)-sizeRank(b.x):a.i-b.i)}).map(function(o){return o.x}).join(', ');
 }
-function specSortKey(s){
-  var t=String(s||'').split(/\s*,\s*/).filter(Boolean),ty=[],sz=99,rest=[],kg='';
-  t.forEach(function(x){var k=tokKind(x);if(k===0)ty.push(x.toLowerCase());else if(k===1)sz=Math.min(sz,sizeRank(x));else if(k===4){var m=/^(\d+(\.\d+)?)\s*kg$/i.exec(x);kg=m?('000000'+Math.round(+m[1]*100)).slice(-7):x.toLowerCase()}else rest.push(x.toLowerCase())});
-  return ty.join(' ')+'|'+('000'+Math.round(sz*10)).slice(-4)+'|'+rest.join(' ')+'|'+kg;
+function specSortKey(s,p){
+  var t=String(s||'').split(/\s*,\s*/).filter(Boolean),ty=[],sz=99,kg='';
+  t.forEach(function(x){var k=tokKind(x,p);if(k===3)sz=Math.min(sz,sizeRank(x));else if(k===5){var m=/^(\d+(\.\d+)?)\s*kg$/i.exec(x);kg=m?('000000'+Math.round(+m[1]*100)).slice(-7):x.toLowerCase()}else ty.push((k?'~':'')+x.toLowerCase())});
+  return ty.join(' ')+'|'+('000'+Math.round(sz*10)).slice(-4)+'|'+kg;
 }
 /* Product families: the type goes in Size / spec so they share one card, e.g. Red Cabbage = Cabbage, Red */
 var FAMILY={'red cabbage':['Cabbage','Red'],'cabbage red':['Cabbage','Red'],'savoy cabbage':['Cabbage','Savoy'],'cabbage savoy':['Cabbage','Savoy'],'cabbage savoy cabbage':['Cabbage','Savoy'],'green cabbage':['Cabbage','Green'],'white cabbage':['Cabbage','Green'],'cabbage green':['Cabbage','Green']};
@@ -92,8 +96,32 @@ function family(i){
   var t=String(i.s||'').split(/\s*,\s*/).filter(Boolean).filter(function(x){return x.toLowerCase()!==f[1].toLowerCase()&&x.toLowerCase()!=='cabbage'});
   i.p=f[0];i.s=[f[1]].concat(t).join(', ');
 }
+/* Names shown on screen in the singular: Bananas -> Banana, Tomatoes -> Tomato. Matching still uses the stored names. */
+var SING={'chillies':'Chilli','chilies':'Chilli','leaves':'Leaf','potatoes':'Potato','tomatoes':'Tomato','mangoes':'Mango','mangos':'Mango','cherries':'Cherry','berries':'Berry','strawberries':'Strawberry','blueberries':'Blueberry','raspberries':'Raspberry','lychees':'Lychee','peaches':'Peach','radishes':'Radish','sprouts':'Sprout'};
+var KEEP_PL=/^(asparagus|greens|chives|herbs|oats|molasses|lentils|grapefruit|swiss|brussels|hummus|citrus|octopus|cactus|mixed|salad|fruits)$/i;
+function singular(w){
+  var lw=w.toLowerCase();
+  if(SING[lw])return SING[lw];
+  if(KEEP_PL.test(lw)||lw.length<4||/(ss|us|is|ous)$/.test(lw))return w;
+  var out=w;
+  if(/(ches|shes|xes|sses|zes)$/.test(lw))out=w.slice(0,-2);
+  else if(/oes$/.test(lw))out=w.slice(0,-2);
+  else if(/ies$/.test(lw))out=w.slice(0,-3)+'y';
+  else if(/s$/.test(lw))out=w.slice(0,-1);
+  return out;
+}
+function displayName(p){
+  var w=String(p||'').trim().split(/\s+/);if(!w[0])return '';
+  var k=w.length-1;for(var j=1;j<w.length;j++){if(/^in$/i.test(w[j])){k=j-1;break}}
+  w[k]=singular(w[k]);
+  return w.join(' ');
+}
+var KNOWNP=['Iceberg Lettuce','Cos Lettuce','Hydro Lettuce','Baby Cos','Cos Hearts','Spring Onion','Sweet Potato','Baby Broccoli','Bitter Melon','Hairy Melon','Bok Choy','Baby Spinach','Bunch Spinach','Wild Rocket','Salad Mix','Snow Peas','Sugar Snaps','Brussels Sprouts','Purple Yam','Snake Beans','Bamboo Shoots','Kai Lan','Choy Sum','Tat Soi','Paw Paw','Green Paw Paw','Holy Basil'];
+function knownPrefix(p){var lp=String(p||'').toLowerCase().trim();for(var k=0;k<KNOWNP.length;k++){var n=KNOWNP[k].toLowerCase();if(lp===n)return {p:KNOWNP[k],rest:''};if(lp.indexOf(n+' ')===0)return {p:KNOWNP[k],rest:String(p).trim().slice(n.length).trim()}}return null}
+function splitKnown(i){var kp=knownPrefix(i.p);if(!kp||!kp.rest)return;i.p=kp.p;i.s=[kp.rest].concat(String(i.s||'').split(/\s*,\s*/).filter(Boolean)).join(', ')}
 function fixItem(i){
   renorm(i);
+  splitKnown(i);
   family(i);
   if(i.s&&/kensington,\s*pride/i.test(i.s))i.s=String(i.s).replace(/kensington,\s*pride/ig,'Kensington Pride');
   if(String(i.p||'').toLowerCase()==='onions'&&/(^|, )spring(,|$)/i.test(i.s||'')){i.p='Spring Onion';i.s=String(i.s).split(/\s*,\s*/).filter(function(x){return x.toLowerCase()!=='spring'}).join(', ')}
@@ -261,6 +289,6 @@ function parseList(text){
   });
   return sups.filter(function(s){return s.items.length});
 }
-root.LBParser={parseList:parseList,canonProduct:canonProduct,fixItem:fixItem,prettySpec:prettySpec,specSortKey:specSortKey,normSpec:normSpec,packKg:packKg,perKg:perKg,specNoPack:specNoPack};
+root.LBParser={parseList:parseList,canonProduct:canonProduct,fixItem:fixItem,prettySpec:prettySpec,displayName:displayName,specSortKey:specSortKey,normSpec:normSpec,packKg:packKg,perKg:perKg,specNoPack:specNoPack};
 if(typeof module!=='undefined')module.exports=root.LBParser;
 })(typeof window!=='undefined'?window:globalThis);

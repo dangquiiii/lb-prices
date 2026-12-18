@@ -168,7 +168,7 @@ function sups(d){return (D.days[d]&&D.days[d].suppliers)||[]}
 var BK=/\bmin\.?\s*\d|\bminimum\b|\b\d+\s*\+|\bor more\b|\bbulk\b|\bpallets?\b|\bbuy\s*\d+/i;
 function isBulk(i){return BK.test(String(i.s||'')+' '+String(i.n||''))}
 function bulkReq(i){var nt=i.n&&BK.test(i.n)?String(i.n).replace(/^bulk:\s*/i,'').replace(/^bulk buy,?\s*/i,''):'';if(nt)return nt.charAt(0).toUpperCase()+nt.slice(1);var t=[];String(i.s||'').split(/\s*,\s*/).forEach(function(x){if(BK.test(x))t.push(x)});if(i.n&&BK.test(i.n))t.push(String(i.n).replace(/^bulk:\s*/i,''));return t.join(' · ')||'Bulk offer'}
-function ps(x){return LP.prettySpec?LP.prettySpec(x):x}
+function ps(x,p){return LP.prettySpec?LP.prettySpec(x,p):x}
 function bulkBase(i){return ps(String(LP.normSpec(i.s)||'').split(/\s*,\s*/).filter(function(x){return x&&!BK.test(x)}).join(', '))}
 function pn(i){return LP.canonProduct(i.p)}
 function key(i){return (pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()}
@@ -199,23 +199,24 @@ var ICONS=[
 ];
 var CATICON={'Fruit':'🧺','Vegetables':'🥬','Mushrooms':'🍄','Herbs':'🌿'};
 function icon(name,c){for(var i=0;i<ICONS.length;i++){if(ICONS[i][0].test(name))return ICONS[i][1]}return CATICON[c]||''}
-function withIcon(name,c){var ic=icon(name,c);return ic?ic+' '+name:name}
+function dn(n){return LP.displayName?LP.displayName(n):n}
+function withIcon(name,c){var ic=icon(name,c),d=dn(name);return ic?ic+' '+d:d}
 function prevDay(){var pv=null;dates().forEach(function(d){if(d<sel&&!pv)pv=d});return pv}
 
 /* Items the shops buy most. wk = pack weight in kg that the shops buy (null = no weight). */
 var ESS=[
- {n:'Bananas',pk:'15kg box',wk:15,m:function(p,h){return p==='bananas'||p==='banana'}},
+ {n:'Banana',pk:'15kg box',wk:15,m:function(p,h){return p==='bananas'||p==='banana'}},
  {n:'Broccoli',pk:'8kg box',wk:8,m:function(p,h){return p==='broccoli'}},
  {n:'Continental Cucumber',pk:'15 per bag',wk:null,m:function(p,h){return p==='cucumbers'&&h('continental')}},
  {n:'Lebanese Cucumber',pk:'10kg box',wk:10,m:function(p,h){return p==='cucumbers'&&h('lebanese')}},
  {n:'Zucchini',pk:'10kg box',wk:10,m:function(p,h){return p==='zucchini'&&!h('white')}},
- {n:'Gourmet Tomatoes',pk:'Large · 10kg box',wk:10,m:function(p,h,k){return p==='tomatoes'&&h('large')&&!/roma|cherry|truss|heirloom|mini/.test(h.s)&&(h('gourmet')||h('glasshouse')||k===10)}},
- {n:'Truss Tomatoes',pk:'5kg tray',wk:5,m:function(p,h){return p==='tomatoes'&&h('truss')&&!h('cherry')}},
+ {n:'Gourmet Tomato',pk:'Large · 10kg box',wk:10,m:function(p,h,k){return p==='tomatoes'&&h('large')&&!/roma|cherry|truss|heirloom|mini/.test(h.s)&&(h('gourmet')||h('glasshouse')||k===10)}},
+ {n:'Truss Tomato',pk:'5kg tray',wk:5,m:function(p,h){return p==='tomatoes'&&h('truss')&&!h('cherry')}},
  {n:'Eggplant',pk:'7kg box',wk:7,m:function(p,h){return p==='eggplant'&&!h('thai')}},
  {n:'Iceberg Lettuce',pk:'12 per box',wk:null,m:function(p,h){return p==='iceberg lettuce'}}
 ];
 function tidy(e,lab){
-  var en=e.n.toLowerCase();
+  var en=(e.n+' '+(e.pk||'')).toLowerCase();
   return ps(String(lab||'').split(/\s*,\s*/).filter(function(t){var x=t.toLowerCase();return x&&en.indexOf(x)<0&&!/^(bags?|box|boxes|carton|tray|bin)$/.test(x)&&!/^\d+(\.\d+)?\s*(kg|pcs|pieces)$/.test(x)&&!BK.test(x)}).join(', '));
 }
 function essOffers(e,P,wantBulk){
@@ -354,7 +355,7 @@ function summary(){
     B.push({p:x.p,s:x.s,kg:x.b==='kg',v:lo.v,lo:lo,sup:tied.map(function(o){return o.sup}).join(' / '),nx:nx,save:nx.v-lo.v,pc:(nx.v-lo.v)/nx.v,n:arr.length});
   });
   B.sort(function(a,b){return b.pc-a.pc||b.save-a.save});
-  function name(x){return withIcon(x.p)+(x.s?' · '+ps(x.s):'')}
+  function name(x){return withIcon(x.p)+(x.s?' · '+ps(x.s,x.p):'')}
   function vtxt(b,v){return b.kg?kgm(v):money(v,b.lo.u)}
   function block(title,open,build){
     var d=document.createElement('details');d.className='bx';if(open)d.open=true;
@@ -457,7 +458,7 @@ function draw(){
     if(chg&&!r.ch)return false;
     return !q||q.split(/\s+/).every(function(w){return (r.p+' '+r.s+' '+r.c+' '+r.o.map(function(o){return o.sup}).join(' ')).toLowerCase().indexOf(w)>-1});
   });
-  rows.sort(function(a,b){var ka=LP.specSortKey?LP.specSortKey(a.s):a.s,kb=LP.specSortKey?LP.specSortKey(b.s):b.s;return a.c.localeCompare(b.c)||a.p.localeCompare(b.p)||(ka<kb?-1:ka>kb?1:0)});
+  rows.sort(function(a,b){var ka=LP.specSortKey?LP.specSortKey(a.s,a.p):a.s,kb=LP.specSortKey?LP.specSortKey(b.s,b.p):b.s;return a.c.localeCompare(b.c)||a.p.localeCompare(b.p)||(ka<kb?-1:ka>kb?1:0)});
   var L=$('list');L.innerHTML='';
   if(bulk){drawBulk(L,q);return}
   var hint=function(){
@@ -472,7 +473,7 @@ function draw(){
     if(r.c!==last){L.appendChild(el('div','cat',r.c));last=r.c;lp=''}
     if(r.p!==lp){card=el('div','card');card.appendChild(el('div','nm',withIcon(r.p,r.c)));L.appendChild(card);lp=r.p}
     var one=r.o.length===1,line=el('div','line'+(one?' one':''));
-    if(!one)line.appendChild(el('div','sp',ps(r.s)||'Standard'));
+    if(!one)line.appendChild(el('div','sp',ps(r.s,r.p)||'Standard'));
     var mins={},cnt={},nb=0;
     r.o.forEach(function(o){
       if(typeof o.pr!=='number')return;
@@ -484,7 +485,7 @@ function draw(){
     r.o.slice().sort(function(a,b){return (a.pr==null)-(b.pr==null)||((a.pk!=null&&b.pk!=null)?a.pk-b.pk:a.pr-b.pr)}).forEach(function(o){
       var ok=typeof o.pr==='number',best=ok&&cnt[o.b]>1&&o.bv===mins[o.b];
       var row=el('div','of'+(!ok?' na':(best?' best':''))),sd=el('div','s'),pr=el('div','pr');
-      if(one){sd.appendChild(el('span','sp2',ps(r.s)||'Standard'));sd.appendChild(el('span','pk2',o.sup+(o.n?' · '+o.n:'')))}
+      if(one){sd.appendChild(el('span','sp2',ps(r.s,r.p)||'Standard'));sd.appendChild(el('span','pk2',o.sup+(o.n?' · '+o.n:'')))}
       else{sd.appendChild(document.createTextNode(o.sup));
       if(best)sd.appendChild(el('span','tag','CHEAPEST'));
       if(o.n)sd.appendChild(el('span','pk2',o.n))}

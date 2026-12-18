@@ -62,13 +62,13 @@ var D={days:{}},DAYS=[],GROUPS={},GLIST=[],TAB='overview',SELG=null,WIN=28;
 var BK=/\bmin\.?\s*\d|\bminimum\b|\b\d+\s*\+|\bor more\b|\bbulk\b|\bpallets?\b|\bbuy\s*\d+/i;
 var COLORS=['#1f77b4','#d95f02','#7570b3','#e7298a','#66a61e','#a6761d','#1b9e77','#666666','#e6ab02','#17becf'];
 var ESS=[
- {n:'Bananas',pk:'15kg box',wk:15,m:function(p,h){return p==='bananas'||p==='banana'}},
+ {n:'Banana',pk:'15kg box',wk:15,m:function(p,h){return p==='bananas'||p==='banana'}},
  {n:'Broccoli',pk:'8kg box',wk:8,m:function(p,h){return p==='broccoli'}},
  {n:'Continental Cucumber',pk:'15 per bag',wk:null,m:function(p,h){return p==='cucumbers'&&h('continental')}},
  {n:'Lebanese Cucumber',pk:'10kg box',wk:10,m:function(p,h){return p==='cucumbers'&&h('lebanese')}},
  {n:'Zucchini',pk:'10kg box',wk:10,m:function(p,h){return p==='zucchini'&&!h('white')}},
- {n:'Gourmet Tomatoes',pk:'Large · 10kg box',wk:10,m:function(p,h,k){return p==='tomatoes'&&h('large')&&!/roma|cherry|truss|heirloom|mini/.test(h.s)&&(h('gourmet')||h('glasshouse')||k===10)}},
- {n:'Truss Tomatoes',pk:'5kg tray',wk:5,m:function(p,h){return p==='tomatoes'&&h('truss')&&!h('cherry')}},
+ {n:'Gourmet Tomato',pk:'Large · 10kg box',wk:10,m:function(p,h,k){return p==='tomatoes'&&h('large')&&!/roma|cherry|truss|heirloom|mini/.test(h.s)&&(h('gourmet')||h('glasshouse')||k===10)}},
+ {n:'Truss Tomato',pk:'5kg tray',wk:5,m:function(p,h){return p==='tomatoes'&&h('truss')&&!h('cherry')}},
  {n:'Eggplant',pk:'7kg box',wk:7,m:function(p,h){return p==='eggplant'&&!h('thai')}},
  {n:'Iceberg Lettuce',pk:'12 per box',wk:null,m:function(p,h){return p==='iceberg lettuce'}}
 ];
@@ -84,13 +84,13 @@ function sd(a){if(a.length<2)return null;var m=mean(a);return Math.sqrt(a.reduce
 function pn(i){return LP.canonProduct(i.p)}
 /* Same item regardless of growing region or quality wording: "Premium, VIC" = "Premium"; "Class 1 (Medium Quality)" = "Class 1" */
 var ORIGIN=/^(vic|victoria|victorian|sa|qld|queensland|nsw|tas|tasmania|nt|wa|mildura|shepparton|aus|australia|australian|local)$/i;
-function gspec(sp){
+function gspec(sp,prod){
   var t=String(sp||'').replace(/\([^)]*\)/g,' ').split(/\s*,\s*/).map(function(x){return x.trim()}).filter(Boolean);
   var qi=t.map(function(x){return x.toLowerCase()}).indexOf('quality');
   if(qi>-1){t.splice(qi,1);if(qi>0&&/^(medium|good|high|low|top|best|average|standard)$/i.test(t[qi-1]))t.splice(qi-1,1)}
   t=t.filter(function(x){return !ORIGIN.test(x)});
   var seen={};t=t.filter(function(x){var k=x.toLowerCase();if(seen[k])return false;seen[k]=1;return true});
-  return {lab:LP.prettySpec?LP.prettySpec(t.join(', ')):t.join(', '),key:t.map(function(x){return x.toLowerCase()}).sort().join(', ')}}
+  return {lab:LP.prettySpec?LP.prettySpec(t.join(', '),prod):t.join(', '),key:t.map(function(x){return x.toLowerCase()}).sort().join(', ')}}
 /* items you have marked as the same (kept on this computer) */
 var MERGE={};try{MERGE=JSON.parse(localStorage.getItem('lbmerge')||'{}')}catch(e){}
 function canon(k){var n=0;while(MERGE[k]&&n++<20)k=MERGE[k];return k}
@@ -124,7 +124,7 @@ function prep(){
       if(LP.fixItem)LP.fixItem(i);
       if(i.c==='Herbs'||i.c==='Mushrooms')i.c='Vegetables';
       if(typeof i.pr!=='number'||BK.test(String(i.s||'')+' '+String(i.n||'')))return;
-      var pk=LP.perKg(i),kg=LP.packKg(i),sp=gspec(pk!=null?LP.specNoPack(i):LP.normSpec(i.s));
+      var pk=LP.perKg(i),kg=LP.packKg(i),sp=gspec(pk!=null?LP.specNoPack(i):LP.normSpec(i.s),pn(i));
       var raw=(pn(i)+'|'+sp.key).toLowerCase()+(pk!=null?'|kg':'|u:'+(i.u||'')),gk=canon(raw),lab=sp.lab;
       var g=GROUPS[gk];
       if(!g)g=GROUPS[gk]={k:gk,p:pn(i),s:lab,kg:pk!=null,u:i.u||'',c:i.c||'',by:{},own:raw===gk};
@@ -138,7 +138,7 @@ function prep(){
   GLIST=Object.keys(GROUPS).map(function(k){
     var g=GROUPS[k];g.days=Object.keys(g.by).sort();
     g.best=g.days.map(function(d){var a=g.by[d].slice().sort(function(x,y){return x.v-y.v});return {d:d,v:a[0].v,sup:a[0].sup,n:a.length,all:a}});
-    g.name=g.p+(g.s?' · '+g.s:'')+(g.kg?' (per kg)':g.u?' (per '+g.u+')':' (per pack)');
+    g.name=(LP.displayName?LP.displayName(g.p):g.p)+(g.s?' · '+g.s:'')+(g.kg?' (per kg)':g.u?' (per '+g.u+')':' (per pack)');
     return g;
   }).sort(function(a,b){return b.days.length-a.days.length||a.name.localeCompare(b.name)});
   var sups={};DAYS.forEach(function(d){(D.days[d].suppliers||[]).forEach(function(s){sups[s.name.toLowerCase()]=1})});
