@@ -178,6 +178,17 @@ function fixItem(i,fromParse){
   family(i);
   if(i.s&&/kensington,\s*pride/i.test(i.s))i.s=String(i.s).replace(/kensington,\s*pride/ig,'Kensington Pride');
   if(String(i.p||'').toLowerCase()==='onions'&&/(^|, )spring(,|$)/i.test(i.s||'')){i.p='Spring Onion';i.s=String(i.s).split(/\s*,\s*/).filter(function(x){return x.toLowerCase()!=='spring'}).join(', ')}
+  /* plain "Lettuce" means Iceberg, unless the details say it is Cos or mixed hydro lettuce */
+  var lp0=String(i.p||'').trim().toLowerCase();
+  if(lp0==='lettuce'||lp0==='iceberg lettuce'){
+    var lt=String(i.s||'').split(/\s*,\s*/).filter(Boolean),ll=lt.join(',').toLowerCase();
+    if(/(^|,)\s*(baby cos|cos hearts|cos)\s*(,|$)/.test(ll)){
+      i.p='Cos Lettuce';i.s=lt.map(function(x){return /^baby cos$/i.test(x)?'Baby':/^cos hearts$/i.test(x)?'Hearts':x}).filter(function(x){return !/^cos$/i.test(x)}).join(', ');
+    }else if(/(^|,)\s*all varieties\s*(,|$)/.test(ll)||(lp0==='lettuce'&&/(^|,)\s*hydro\s*(,|$)/.test(ll))){
+      i.p='Hydro Lettuce';i.s=lt.filter(function(x){return !/^hydro$/i.test(x)}).join(', ');
+    }else if(lp0==='lettuce'&&/(^|,)\s*chinese\s*(,|$)/.test(ll)){i.p='Lettuce Chinese';i.s=lt.filter(function(x){return !/^chinese$/i.test(x)}).join(', ')}
+  }
+  if(/^lettuce hydro$/i.test(String(i.p||'')))i.p='Hydro Lettuce';
   var f=PRODFIX[String(i.p||'').trim().toLowerCase()];
   if(f){
     i.p=f[0];
@@ -223,12 +234,58 @@ function packKg(it){
   if(u&&!/^(ctns?|cartons?|box(?:es)?|bags?|bins?|trays?|crates?|pack)$/.test(u))return null;
   var t=String(it.s||'');
   if((m=t.match(/(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g)\b/i)))return parseInt(m[1],10)*parseFloat(m[2])/(m[3].toLowerCase()==='g'?1000:1);
-  if((m=t.match(/(\d+(?:\.\d+)?)\s*kg\b/i)))return parseFloat(m[1]);
+  var kg=null;
+  if((m=t.match(/(\d+(?:\.\d+)?)\s*kg\b/i)))kg=parseFloat(m[1]);
+  else if((m=t.match(/(\d+(?:\.\d+)?)\s*g\b/i)))kg=parseFloat(m[1])/1000;
+  if(kg==null)return null;
+  /* small packs: "20 pack, 500g" = 10kg. A small pre-pack with no count is a carton of unknown size: no per kg. */
+  if(kg<=3){
+    var c=packCount(it);
+    if(c&&/^(pack|bag|punnet|pot|tray)$/.test(c.unit))return c.n*kg;
+    if(/pre-?pack/i.test(t)||/g\b/i.test(t.replace(/kg\b/ig,'')))return /(\d+(?:\.\d+)?)\s*kg\b/i.test(t)&&!/pre-?pack/i.test(t)?kg:null;
+  }
+  return kg;
+}
+/* How many pieces / punnets / bunches / packs the price buys (null if the line does not say).
+   Mango: "Size 10" means 10 mangoes in the tray. */
+var CUNIT={pcs:'pc',pc:'pc',piece:'pc',pieces:'pc',each:'pc',head:'pc',heads:'pc',punnet:'punnet',punnets:'punnet',bunch:'bunch',bunches:'bunch',bag:'bag',bags:'bag',pack:'pack',packs:'pack',pot:'pot',pots:'pot',tray:'tray',trays:'tray'};
+function packCount(it){
+  var u=String(it.u||'').toLowerCase().trim(),m;
+  if(u&&(CUNIT[u]||u==='kg'||/kg$/.test(u)))return null; /* already priced per piece / per kg */
+  var t=String(it.s||'').split(/\s*,\s*/).filter(Boolean),i;
+  for(i=0;i<t.length;i++){
+    var x=t[i].toLowerCase();
+    if(/pallet/.test(x))continue;
+    if((m=x.match(/^(\d+)\s*-?\s*(pcs|pc|pieces?|heads?|punnets?|bunch(?:es)?|bags?|packs?|pots?|trays?)$/)))return {n:+m[1],unit:CUNIT[m[2]]};
+    if((m=x.match(/^(\d+)\s*per\s*(bag|box|tray|carton)$/)))return {n:+m[1],unit:'pc'};
+  }
+  for(i=0;i<t.length;i++){if((m=t[i].match(/^(\d+)\s*x\s*\d/i)))return {n:+m[1],unit:'pack'}}
+  /* standing pack rules when the supplier gives no count and no weight */
+  var lp=String(it.p||'').toLowerCase(),ls=String(it.s||'').toLowerCase();
+  if(!/\d+(\.\d+)?\s*k?g\b/.test(ls)){
+    if(/^cucumbers?$/.test(lp)&&/continental|conti/.test(ls))return {n:15,unit:'pc',assumed:true};
+    if(lp==='iceberg lettuce'||lp==='lettuce')return {n:12,unit:'pc',assumed:true};
+  }
+  if(/^mango/i.test(String(it.p||''))){
+    for(i=0;i<t.length;i++){if((m=t[i].toLowerCase().match(/^size\s*(\d+)(?:\s*-\s*(\d+))?$/))){var a=+m[1],b=m[2]?+m[2]:a;return {n:a,hi:b,unit:'pc'}}}
+  }
   return null;
 }
+/* price for one piece / punnet / bunch; for a size range gives lo and hi */
+function perUnit(it){
+  var c=packCount(it);if(!c||typeof it.pr!=='number'||!c.n)return null;
+  var r={v:it.pr/c.n,unit:c.unit};if(c.hi&&c.hi!==c.n){r.lo=it.pr/c.hi;r.hi=it.pr/c.n;r.v=it.pr/((c.n+c.hi)/2)}
+  return r;
+}
+function unitWord(u){return u==='pc'?'each':'/'+u}
 function specKey(s){return String(s||'').toLowerCase().split(/[\s,]+/).filter(Boolean).sort().join(' ')}
 function perKg(it){var k=packKg(it);return(k&&typeof it.pr==='number')?it.pr/k:null}
 /* Size text without the pack weight, so different pack sizes of the same product can be compared per kg. */
+function specNoCount(it){
+  var t=String(it.s||'').split(/\s*,\s*/).filter(Boolean);
+  if(packCount(it))t=t.filter(function(x){return !/^(\d+)\s*-?\s*(pcs|pc|pieces?|heads?|punnets?|bunch(es)?|bags?|packs?|pots?|trays?)$/i.test(x.trim())&&!/^size\s*\d/i.test(x.trim())});
+  return normSpec(t.join(', '));
+}
 function specNoPack(it){
   var t=String(it.s||'').split(/\s*,\s*/).filter(Boolean);
   if(packKg(it)!=null)t=t.filter(function(x){return !WTOK.test(x.trim())});
@@ -343,6 +400,6 @@ function parseList(text){
   });
   return sups.filter(function(s){return s.items.length});
 }
-root.LBParser={parseList:parseList,canonProduct:canonProduct,fixItem:fixItem,prettySpec:prettySpec,displayName:displayName,specSortKey:specSortKey,normSpec:normSpec,packKg:packKg,perKg:perKg,specNoPack:specNoPack,specKey:specKey};
+root.LBParser={parseList:parseList,canonProduct:canonProduct,fixItem:fixItem,prettySpec:prettySpec,displayName:displayName,specSortKey:specSortKey,normSpec:normSpec,packKg:packKg,perKg:perKg,specNoPack:specNoPack,specKey:specKey,packCount:packCount,perUnit:perUnit,unitWord:unitWord,specNoCount:specNoCount};
 if(typeof module!=='undefined')module.exports=root.LBParser;
 })(typeof window!=='undefined'?window:globalThis);
