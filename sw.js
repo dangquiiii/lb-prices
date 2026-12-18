@@ -1,6 +1,6 @@
 /* LB Prices: always try the internet first; if there is no signal, use the copy saved on the phone. */
-var C='lb-v2';
-var CORE=['./','index.html','parser.js','data.json','manifest.webmanifest','icon-192.png','icon-180.png'];
+var C='lb-v3';
+var CORE=['./','index.html','parser.js','data.json','manifest.webmanifest','icon-192.png','icon-180.png','logo.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll(CORE).catch(function(){})}));self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x!==C}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){

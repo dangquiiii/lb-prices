@@ -6,11 +6,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#0b5d2a">
+<meta name="theme-color" content="#2f5a2c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LB Prices">
 <style>
-:root{--fs-d:32px;--fs-t:20px;--fs-b:17px;--fs-s:14px;--bg:#f4f5f2;--card:#fff;--tx:#111;--mu:#4a5550;--ac:#0b5d2a;--bd:#aeb9b1;--best:#d3efd9;--up:#b3261e;--dn:#0b6b2e;color-scheme:light}
+:root{--fs-d:32px;--fs-t:20px;--fs-b:17px;--fs-s:14px;--bg:#f4f5f2;--card:#fff;--tx:#111;--mu:#4a5550;--ac:#3b6638;--bd:#aeb9b1;--best:#e6f0d6;--up:#c8161f;--dn:#2f6a2c;color-scheme:light}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--tx);font:400 var(--fs-b)/1.4 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;padding:0 0 env(safe-area-inset-bottom)}
@@ -22,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font:400 var(--fs-b)/1.4 -app
 .d2{font-size:var(--fs-d);font-weight:700;line-height:1.1}
 .d4{font-size:var(--fs-t);font-weight:700;line-height:1.2}
 .d3{font-size:var(--fs-s);margin-top:6px;opacity:.95}
-.old{display:inline-block;background:#ffd24a;color:#111;font-weight:700;border-radius:6px;padding:2px 8px;font-size:var(--fs-s);margin-top:6px}
+.old{display:inline-block;background:#ffcb05;color:#2b2100;font-weight:700;border-radius:6px;padding:2px 8px;font-size:var(--fs-s);margin-top:6px}
 .dr{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:var(--fs-s)}
 #dsel{font-size:var(--fs-b);border-radius:8px;border:0;padding:6px 10px;background:#fff;color:#111;font-weight:700}
 .top{position:sticky;top:0;background:var(--bg);padding:8px 12px;z-index:2;border-bottom:1px solid var(--bd)}
@@ -30,13 +30,10 @@ input,select,button{font:inherit;font-size:var(--fs-b);color:var(--tx);backgroun
 #q{width:100%;padding:10px 14px}
 .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px 4px}
 .chip{padding:12px 6px;border-radius:14px;font-size:var(--fs-b);font-weight:700;cursor:pointer;text-align:center;line-height:1.15;min-height:52px}
-.ts{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.75);border-radius:10px;padding:5px 10px;font-size:var(--fs-b);font-weight:700;margin-left:auto}
 .inst{margin:10px 0 0;width:100%;font-size:var(--fs-b);padding:10px}
 .ih{background:#fff;color:#111;border-radius:10px;padding:10px 12px;margin-top:8px;font-size:var(--fs-b);line-height:1.45}
-.off{display:block;background:#ffd24a;color:#111;font-weight:700;border-radius:8px;padding:6px 10px;font-size:var(--fs-s);margin-top:8px}
-.bo{display:inline-block;background:#ffd24a;color:#111;font-size:var(--fs-s);font-weight:700;border-radius:6px;padding:1px 7px;margin-top:2px}
-body.z1 .pad,body.z1 .top{zoom:1.15}
-body.z2 .pad,body.z2 .top{zoom:1.3}
+.off{display:block;background:#ffcb05;color:#2b2100;font-weight:700;border-radius:8px;padding:6px 10px;font-size:var(--fs-s);margin-top:8px}
+.bo{display:inline-block;background:#ffcb05;color:#2b2100;font-size:var(--fs-s);font-weight:700;border-radius:6px;padding:1px 7px;margin-top:2px}
 .chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .pad{padding:0 12px}
 .sec{margin:14px 0 8px;font-size:var(--fs-t);font-weight:700}
@@ -104,7 +101,6 @@ input,select,button{border-width:1px;border-color:#c9d0c9}
 .dr label{opacity:.9}
 #dsel{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.45);padding:6px 10px;font-weight:700}
 #dsel option{color:#111}
-.ts{margin:0;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.55);font-size:var(--fs-s);font-weight:700;letter-spacing:.02em}
 .top{border-bottom:0;padding:10px 12px 6px}
 #q{border-radius:12px;padding:11px 14px 11px 40px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%236b766f' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='M13 13l5 5'/%3E%3C/svg%3E") 12px 50%/18px no-repeat}
 .chips{display:flex;gap:2px;background:var(--soft);border-radius:12px;padding:3px;margin:4px 12px 6px}
@@ -120,7 +116,7 @@ input,select,button{border-width:1px;border-color:#c9d0c9}
 .epr{font-size:var(--fs-t);font-variant-numeric:tabular-nums}
 .erp .pk{font-size:var(--fs-s)}
 .more2{color:var(--ac);font-weight:700}
-.bo{font-size:var(--fs-s);padding:2px 7px;margin:3px 0 1px;background:#fff1c2;color:#6b4e00}
+.bo{font-size:var(--fs-s);padding:2px 7px;margin:3px 0 1px;background:#fff3c4;color:#6b4e00;border:1px solid #ffcb05}
 .of .pr{font-variant-numeric:tabular-nums}
 .inst2{display:block;margin:6px auto 0;background:none;border:0;color:var(--ac);font-weight:700;font-size:var(--fs-s);text-decoration:underline;padding:6px}
 .ih{background:var(--soft);color:#111}
@@ -139,10 +135,18 @@ input,select,button{border-width:1px;border-color:#c9d0c9}
 .pan .h{border-top:1px solid var(--line);padding:6px 0}
 .ph{color:var(--mu);font-size:var(--fs-s)}
 .pht{font-size:var(--fs-s);color:var(--mu);margin-bottom:4px}
+/* Lay Brothers brand */
+.hd{background:linear-gradient(135deg,#2f5a2c 0%,#3b6638 45%,#5f8a3c 100%);position:relative;border-bottom:5px solid transparent;border-image:linear-gradient(90deg,#ed1b26 0%,#ed1b26 55%,#ffcb05 55%,#ffcb05 100%) 1}
+.hrow{justify-content:flex-start;gap:12px}
+.logo{width:48px;height:48px;border-radius:50%;background:#fff;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.25);display:block}
+.brand{display:flex;flex-direction:column;line-height:1.2;letter-spacing:.06em}
+.brand span{letter-spacing:0;opacity:.9;margin:0;padding:0}
+.of.best{border-color:#5f8a3c}
+.tag{background:#3b6638}
 </style></head><body>
 <div id="root">
 <div class="hd">
-<div class="hrow"><div class="brand">LAY BROTHERS<span>Veggies Pricelist</span></div><button class="ts" id="ts" type="button" aria-label="Change text size">A+</button></div>
+<div class="hrow"><img class="logo" src="logo.png" alt="Lay Brothers logo" width="48" height="48"><div class="brand">LAY BROTHERS<span>Veggies Pricelist</span></div></div>
 <div class="d1" id="d1">Prices for delivery on</div><div class="d2" id="d2">Loading…</div><div id="d4" hidden></div><div class="d3" id="d3"></div>
 <div id="oldtag"></div>
 <div class="dr"><label for="dsel">Other days</label><select id="dsel"></select></div>
@@ -501,9 +505,7 @@ function draw(){
   hint();
 }
 $('q').addEventListener('input',draw);
-var ZL=['A+','A++','A'],z=0;try{z=+localStorage.getItem('lbz')||0}catch(e){}
-function setZ(){document.body.classList.remove('z1','z2');if(z)document.body.classList.add('z'+z);$('ts').textContent=ZL[z];try{localStorage.setItem('lbz',z)}catch(e){}}
-$('ts').onclick=function(){z=(z+1)%3;setZ()};setZ();
+try{localStorage.removeItem('lbz')}catch(e){}
 var dp=null,ios=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(!standalone)$('inst').hidden=false;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e});
