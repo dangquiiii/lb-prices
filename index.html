@@ -175,8 +175,9 @@ function bulkReq(i){var nt=i.n&&BK.test(i.n)?String(i.n).replace(/^bulk:\s*/i,''
 function ps(x,p){return LP.prettySpec?LP.prettySpec(x,p):x}
 function bulkBase(i){return ps(String(LP.normSpec(i.s)||'').split(/\s*,\s*/).filter(function(x){return x&&!BK.test(x)}).join(', '))}
 function pn(i){return LP.canonProduct(i.p)}
-function key(i){return (pn(i)+'|'+LP.normSpec(i.s)).toLowerCase()}
-function cmpKey(i){return (pn(i)+'|'+LP.specNoPack(i)).toLowerCase()}
+function sk(s){return LP.specKey?LP.specKey(s):String(s||'').toLowerCase()}
+function key(i){return (pn(i)+'|'+sk(LP.normSpec(i.s))).toLowerCase()}
+function cmpKey(i){return (pn(i)+'|'+sk(LP.specNoPack(i))).toLowerCase()}
 function basis(i){var pk=LP.perKg(i);return pk!=null?{b:'kg',v:pk}:{b:'u:'+(i.u||''),v:i.pr}}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fm(d,w){return d?new Date(d+'T00:00').toLocaleDateString('en-AU',w?{weekday:'short',day:'numeric',month:'short'}:{day:'numeric',month:'short'}):''}

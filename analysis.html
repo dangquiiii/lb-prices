@@ -90,9 +90,12 @@ function gspec(sp,prod){
   if(qi>-1){t.splice(qi,1);if(qi>0&&/^(medium|good|high|low|top|best|average|standard)$/i.test(t[qi-1]))t.splice(qi-1,1)}
   t=t.filter(function(x){return !ORIGIN.test(x)});
   var seen={};t=t.filter(function(x){var k=x.toLowerCase();if(seen[k])return false;seen[k]=1;return true});
-  return {lab:LP.prettySpec?LP.prettySpec(t.join(', '),prod):t.join(', '),key:t.map(function(x){return x.toLowerCase()}).sort().join(', ')}}
+  return {lab:LP.prettySpec?LP.prettySpec(t.join(', '),prod):t.join(', '),key:t.join(' ').toLowerCase().split(/[\s,]+/).filter(Boolean).sort().join(' ')}}
 /* items you have marked as the same (kept on this computer) */
 var MERGE={};try{MERGE=JSON.parse(localStorage.getItem('lbmerge')||'{}')}catch(e){}
+/* keys now compare words, not comma groups ("cherry, truss" = "cherry truss"): update saved combines */
+function wk(k){var t=String(k).split('|');if(t.length>1)t[1]=t[1].split(/[\s,]+/).filter(Boolean).sort().join(' ');return t.join('|')}
+(function(){var m={},ch=false;Object.keys(MERGE).forEach(function(k){var a=wk(k),b=wk(MERGE[k]);if(a!==k||b!==MERGE[k])ch=true;if(a!==b)m[a]=b});if(ch){MERGE=m;try{localStorage.setItem('lbmerge',JSON.stringify(MERGE))}catch(e){}}})();
 function canon(k){var n=0;while(MERGE[k]&&n++<20)k=MERGE[k];return k}
 function saveMerge(){try{localStorage.setItem('lbmerge',JSON.stringify(MERGE))}catch(e){}}
 function dayDiff(a,b){return Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5)}
